@@ -1,0 +1,279 @@
+/**
+ * The JSON API under /api/*, shared by the web pages and the Mac CLI. The
+ * sign-in gate (authHandler) has already run: a session cookie or a CLI
+ * bearer token got the request this far.
+ *
+ *   GET    /api/status                      storage, limits, build
+ *   GET    /api/items?limit=&before=        newest first
+ *   POST   /api/items            {text}     send text
+ *   GET    /api/items/:id
+ *   GET    /api/items/:id/file?inline=1     bytes (Range supported for local files)
+ *   POST   /api/items/:id/pin    {pinned}
+ *   DELETE /api/items/:id
+ *   POST   /api/uploads          {name, mime, size, text?}  -> {id, chunkBytes}
+ *   PUT    /api/uploads/:id?offset=N        one chunk       -> {received}
+ *   POST   /api/uploads/:id/finish                          -> item
+ *   DELETE /api/uploads/:id
+ *   GET    /api/events                      Server-Sent Events: added/updated/removed
+ *   GET    /api/push/key | POST /api/push/subscribe | /unsubscribe | /test
+ *   GET    /api/tokens | POST /api/tokens {name, device} | DELETE /api/tokens/:id   (browser only)
+ */
+
+import { defineEventHandler } from "h3";
+import {
+	bearer,
+	callerDevice,
+	createApiToken,
+	listApiTokens,
+	revokeApiToken,
+} from "./auth/store.ts";
+import { config } from "./config.ts";
+import {
+	cancelUpload,
+	DropError,
+	finishUpload,
+	removeItem,
+	serveFile,
+	startUpload,
+	usedBytes,
+	writeChunk,
+} from "./drop/files.ts";
+import { notifyNewItem } from "./drop/notify.ts";
+import {
+	addText,
+	getItem,
+	listItems,
+	onDropEvent,
+	setPinned,
+} from "./drop/store.ts";
+import { createLogger } from "./log.ts";
+import {
+	removeSubscription,
+	saveSubscription,
+	sendToAll,
+	vapidKeys,
+} from "./push.ts";
+
+const log = createLogger("api");
+const MAX_TEXT = 100_000;
+
+function json(body: unknown, status = 200): Response {
+	return new Response(JSON.stringify(body), {
+		status,
+		headers: {
+			"Content-Type": "application/json",
+			"Cache-Control": "no-store",
+		},
+	});
+}
+
+async function body<T>(req: Request): Promise<Partial<T>> {
+	try {
+		return (await req.json()) as Partial<T>;
+	} catch {
+		return {};
+	}
+}
+
+function events(req: Request): Response {
+	const enc = new TextEncoder();
+	let cleanup = () => {};
+	const stream = new ReadableStream<Uint8Array>({
+		start(controller) {
+			const send = (s: string) => {
+				try {
+					controller.enqueue(enc.encode(s));
+				} catch {
+					cleanup();
+				}
+			};
+			send("retry: 3000\n\n");
+			const off = onDropEvent((e) => send(`data: ${JSON.stringify(e)}\n\n`));
+			// Keeps proxies and phones from deciding the connection is dead.
+			const ping = setInterval(() => send(": ping\n\n"), 25_000);
+			cleanup = () => {
+				off();
+				clearInterval(ping);
+			};
+			req.signal?.addEventListener("abort", () => {
+				cleanup();
+				try {
+					controller.close();
+				} catch {}
+			});
+		},
+		cancel() {
+			cleanup();
+		},
+	});
+	return new Response(stream, {
+		headers: {
+			"Content-Type": "text/event-stream",
+			"Cache-Control": "no-store",
+			"X-Accel-Buffering": "no",
+		},
+	});
+}
+
+async function route(req: Request): Promise<Response> {
+	const url = new URL(req.url);
+	const path = url.pathname.replace(/\/$/, "");
+	const m = req.method;
+	const parts = path.split("/").slice(2); // after "/api"
+	const device = callerDevice(req);
+
+	if (path === "/api/status" && m === "GET")
+		return json({
+			device,
+			localBytes: usedBytes(),
+			quotaBytes: config.drop.quotaBytes,
+			maxFileBytes: config.drop.maxFileBytes,
+			chunkBytes: config.drop.chunkBytes,
+			fileDays: config.drop.fileDays,
+			version: (process.env.TOOLS_VERSION ?? "dev").slice(0, 7),
+		});
+
+	if (path === "/api/events" && m === "GET") return events(req);
+
+	// ---- items
+	if (parts[0] === "items") {
+		const id = parts[1];
+		if (!id && m === "GET") {
+			const limit = Number(url.searchParams.get("limit")) || undefined;
+			const before = url.searchParams.get("before") ?? undefined;
+			return json(listItems({ limit, before }));
+		}
+		if (!id && m === "POST") {
+			const b = await body<{ text: string }>(req);
+			const text = typeof b.text === "string" ? b.text : "";
+			if (!text.trim()) return json({ error: "Nothing to send." }, 400);
+			if (text.length > MAX_TEXT)
+				return json({ error: "Too long; send it as a file." }, 413);
+			const item = addText(text, device);
+			notifyNewItem(item);
+			return json(item, 201);
+		}
+		if (id && !parts[2] && m === "GET") {
+			const item = getItem(id);
+			return item ? json(item) : json({ error: "Not found." }, 404);
+		}
+		if (id && !parts[2] && m === "DELETE") {
+			removeItem(id);
+			return json({ ok: true });
+		}
+		if (id && parts[2] === "file" && m === "GET")
+			return serveFile(id, {
+				inline: url.searchParams.get("inline") === "1",
+				range: req.headers.get("range"),
+			});
+		if (id && parts[2] === "pin" && m === "POST") {
+			const b = await body<{ pinned: boolean }>(req);
+			const item = setPinned(id, b.pinned !== false);
+			return item ? json(item) : json({ error: "Not found." }, 404);
+		}
+	}
+
+	// ---- chunked uploads
+	if (parts[0] === "uploads") {
+		const id = parts[1];
+		if (!id && m === "POST") {
+			const b = await body<{
+				name: string;
+				mime: string;
+				size: number;
+				text: string;
+			}>(req);
+			return json(
+				startUpload({
+					name: String(b.name ?? ""),
+					mime: String(b.mime ?? ""),
+					size: Number(b.size),
+					text: typeof b.text === "string" ? b.text.slice(0, MAX_TEXT) : null,
+					device,
+				}),
+				201,
+			);
+		}
+		if (id && !parts[2] && m === "PUT")
+			return json(
+				await writeChunk(id, Number(url.searchParams.get("offset")), req.body),
+			);
+		if (id && parts[2] === "finish" && m === "POST") {
+			const item = finishUpload(id);
+			notifyNewItem(item);
+			return json(item, 201);
+		}
+		if (id && !parts[2] && m === "DELETE") {
+			cancelUpload(id);
+			return json({ ok: true });
+		}
+	}
+
+	// ---- notifications
+	if (parts[0] === "push") {
+		if (parts[1] === "key" && m === "GET")
+			return json({ publicKey: vapidKeys().publicKey });
+		if (parts[1] === "subscribe" && m === "POST") {
+			const b = await body<{
+				endpoint: string;
+				keys: { p256dh: string; auth: string };
+			}>(req);
+			if (!b.endpoint || !b.keys?.p256dh || !b.keys?.auth)
+				return json({ error: "Bad subscription." }, 400);
+			saveSubscription(
+				{ endpoint: b.endpoint, p256dh: b.keys.p256dh, auth: b.keys.auth },
+				device,
+			);
+			return json({ ok: true });
+		}
+		if (parts[1] === "unsubscribe" && m === "POST") {
+			const b = await body<{ endpoint: string }>(req);
+			if (b.endpoint) removeSubscription(b.endpoint);
+			return json({ ok: true });
+		}
+		if (parts[1] === "test" && m === "POST")
+			return json(
+				await sendToAll({
+					title: "Tools",
+					body: "Notifications work.",
+					url: "/settings",
+					tag: "test",
+				}),
+			);
+	}
+
+	// ---- CLI tokens: managed from a signed-in browser only, so a leaked
+	// token can't mint more.
+	if (parts[0] === "tokens") {
+		if (bearer(req))
+			return json({ error: "Manage tokens from the browser." }, 403);
+		if (!parts[1] && m === "GET") return json(listApiTokens());
+		if (!parts[1] && m === "POST") {
+			const b = await body<{ name: string; device: string }>(req);
+			const t = createApiToken(
+				b.name?.trim() || "CLI",
+				b.device?.trim() || "Mac",
+			);
+			log.info("API_TOKEN_CREATED");
+			return json(t, 201);
+		}
+		if (parts[1] && m === "DELETE") {
+			revokeApiToken(Number(parts[1]));
+			return json({ ok: true });
+		}
+	}
+
+	return json({ error: "Not found." }, 404);
+}
+
+export default defineEventHandler(async (event) => {
+	const req = event.req as Request;
+	try {
+		return await route(req);
+	} catch (error) {
+		if (error instanceof DropError)
+			return json({ error: error.message, ...error.extra }, error.status);
+		log.error("API_FAILED", { path: new URL(req.url).pathname }, error);
+		return json({ error: "Something went wrong." }, 500);
+	}
+});

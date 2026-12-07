@@ -1,0 +1,258 @@
+#!/usr/bin/env node
+/**
+ * tools: Drop from the Mac terminal. Node builtins only, so it runs from
+ * the repo with no install:
+ *
+ *   ln -s "$PWD/bin/tools.mjs" ~/.local/bin/tools
+ *   tools login                 paste a token from Settings → Mac command line
+ *
+ *   tools push [file...]        send files (chunked, with progress)
+ *   tools push -t "text"        send text
+ *   echo hi | tools push        send stdin as text
+ *   tools push                  (no args, no stdin) send the clipboard
+ *   tools pull                  newest item: text → clipboard, file → ~/Downloads
+ *   tools pull <id>             a specific item
+ *   tools ls [n]                recent items
+ *   tools open                  open Drop in the browser
+ *
+ * Config: TOOLS_URL (default https://tools.otagera.xyz) and TOOLS_TOKEN, or
+ * the token kept in the macOS keychain by `tools login` (service tools.token).
+ */
+
+import { execFileSync, spawnSync } from "node:child_process";
+import { createWriteStream, existsSync, openAsBlob, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, extname, join } from "node:path";
+import { createInterface } from "node:readline/promises";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+
+const BASE = (process.env.TOOLS_URL ?? "https://tools.otagera.xyz").replace(
+	/\/$/,
+	"",
+);
+const KEYCHAIN = "tools.token";
+
+function die(msg) {
+	console.error(`tools: ${msg}`);
+	process.exit(1);
+}
+
+function token() {
+	if (process.env.TOOLS_TOKEN) return process.env.TOOLS_TOKEN.trim();
+	try {
+		return execFileSync(
+			"security",
+			["find-generic-password", "-s", KEYCHAIN, "-w"],
+			{ encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+		).trim();
+	} catch {
+		die("not logged in. Run `tools login` with a token from Settings.");
+	}
+}
+
+async function api(path, init = {}) {
+	const res = await fetch(`${BASE}${path}`, {
+		...init,
+		headers: {
+			Authorization: `Bearer ${token()}`,
+			...(init.json ? { "Content-Type": "application/json" } : {}),
+			...init.headers,
+		},
+		body: init.json ? JSON.stringify(init.json) : init.body,
+	});
+	if (res.status === 401) die("the token was refused. Run `tools login`.");
+	return res;
+}
+
+async function apiJson(path, init) {
+	const res = await api(path, init);
+	const data = await res.json().catch(() => ({}));
+	if (!res.ok && res.status !== 409)
+		die(data.error ?? `${path} failed (${res.status})`);
+	return { status: res.status, data };
+}
+
+const size = (n) =>
+	n < 1048576
+		? `${(n / 1024).toFixed(0)} KB`
+		: n < 1073741824
+			? `${(n / 1048576).toFixed(1)} MB`
+			: `${(n / 1073741824).toFixed(2)} GB`;
+
+const MIME = {
+	".jpg": "image/jpeg",
+	".jpeg": "image/jpeg",
+	".png": "image/png",
+	".gif": "image/gif",
+	".webp": "image/webp",
+	".heic": "image/heic",
+	".pdf": "application/pdf",
+	".mp4": "video/mp4",
+	".mov": "video/quicktime",
+	".mp3": "audio/mpeg",
+	".m4a": "audio/mp4",
+	".txt": "text/plain",
+	".zip": "application/zip",
+	".csv": "text/csv",
+	".json": "application/json",
+};
+
+async function pushFile(path) {
+	if (!existsSync(path)) die(`no such file: ${path}`);
+	const st = statSync(path);
+	if (!st.isFile()) die(`not a file: ${path}`);
+	const blob = await openAsBlob(path);
+	const name = basename(path);
+	const { data: up } = await apiJson("/api/uploads", {
+		method: "POST",
+		json: {
+			name,
+			mime: MIME[extname(path).toLowerCase()] ?? "application/octet-stream",
+			size: st.size,
+		},
+	});
+	let offset = 0;
+	let failures = 0;
+	while (offset < st.size) {
+		try {
+			const { status, data } = await apiJson(
+				`/api/uploads/${up.id}?offset=${offset}`,
+				{
+					method: "PUT",
+					body: blob.slice(offset, offset + up.chunkBytes),
+				},
+			);
+			if (status === 409 && typeof data.received !== "number")
+				die(data.error ?? "upload rejected");
+			offset = data.received;
+			failures = 0;
+			if (process.stderr.isTTY)
+				process.stderr.write(
+					`\r${name}  ${Math.floor((offset / st.size) * 100)}%  `,
+				);
+		} catch (e) {
+			if (++failures > 4) die(`upload failed: ${e.message}`);
+			await new Promise((r) => setTimeout(r, 1000 * failures));
+		}
+	}
+	const { data: item } = await apiJson(`/api/uploads/${up.id}/finish`, {
+		method: "POST",
+	});
+	if (process.stderr.isTTY) process.stderr.write("\r");
+	console.log(`sent ${item.name} (${size(item.size)})`);
+}
+
+async function pushText(text) {
+	if (!text.trim()) die("nothing to send");
+	await apiJson("/api/items", { method: "POST", json: { text } });
+	const one = text.trim().replace(/\s+/g, " ");
+	console.log(`sent "${one.length > 60 ? `${one.slice(0, 57)}...` : one}"`);
+}
+
+async function readStdin() {
+	const chunks = [];
+	for await (const c of process.stdin) chunks.push(c);
+	return Buffer.concat(chunks).toString("utf8");
+}
+
+function freeName(dir, name) {
+	let target = join(dir, name);
+	const ext = extname(name);
+	const stem = name.slice(0, name.length - ext.length);
+	for (let i = 1; existsSync(target); i++)
+		target = join(dir, `${stem} (${i})${ext}`);
+	return target;
+}
+
+async function pull(id) {
+	let item;
+	if (id) item = (await apiJson(`/api/items/${id}`)).data;
+	else {
+		const { data } = await apiJson("/api/items?limit=1");
+		item = data.items[0];
+		if (!item) die("nothing dropped yet");
+	}
+	if (item.kind === "text") {
+		spawnSync("pbcopy", { input: item.text });
+		console.log(item.text);
+		console.error("(copied to the clipboard)");
+		return;
+	}
+	if (!item.local) die(`${item.name} has expired`);
+	const res = await api(`/api/items/${item.id}/file`);
+	if (!res.ok) die(`download failed (${res.status})`);
+	const target = freeName(join(homedir(), "Downloads"), item.name);
+	await pipeline(Readable.fromWeb(res.body), createWriteStream(target));
+	console.log(target);
+}
+
+async function ls(n) {
+	const { data } = await apiJson(`/api/items?limit=${n}`);
+	for (const i of data.items) {
+		const when = new Date(i.createdAt).toLocaleString(undefined, {
+			month: "short",
+			day: "numeric",
+			hour: "2-digit",
+			minute: "2-digit",
+		});
+		const what =
+			i.kind === "file"
+				? `${i.name} (${size(i.size)})${i.expiredAt ? " [expired]" : ""}`
+				: (i.text ?? "").replace(/\s+/g, " ").slice(0, 70);
+		console.log(`${i.id}  ${when.padEnd(14)}  ${i.device.padEnd(8)}  ${what}`);
+	}
+}
+
+async function login() {
+	const rl = createInterface({ input: process.stdin, output: process.stderr });
+	const t = (
+		await rl.question(`Token (from ${BASE}/settings → Mac command line): `)
+	).trim();
+	rl.close();
+	if (!t.startsWith("tl_")) die("that doesn't look like a Tools token");
+	const res = await fetch(`${BASE}/api/status`, {
+		headers: { Authorization: `Bearer ${t}` },
+	});
+	if (!res.ok) die(`the server refused it (${res.status})`);
+	execFileSync("security", [
+		"add-generic-password",
+		"-U",
+		"-s",
+		KEYCHAIN,
+		"-a",
+		"tools",
+		"-w",
+		t,
+	]);
+	console.log("Logged in; the token is in your keychain.");
+}
+
+const [cmd = "help", ...args] = process.argv.slice(2);
+
+switch (cmd) {
+	case "push": {
+		if (args[0] === "-t") await pushText(args.slice(1).join(" "));
+		else if (args.length) for (const f of args) await pushFile(f);
+		else if (!process.stdin.isTTY) await pushText(await readStdin());
+		else await pushText(execFileSync("pbpaste", { encoding: "utf8" }));
+		break;
+	}
+	case "pull":
+		await pull(args[0]);
+		break;
+	case "ls":
+		await ls(Number(args[0]) || 10);
+		break;
+	case "login":
+		await login();
+		break;
+	case "open":
+		spawnSync("open", [`${BASE}/drop`]);
+		break;
+	default:
+		console.log(
+			"usage: tools push [file...] | push -t text | pull [id] | ls [n] | open | login",
+		);
+		process.exit(cmd === "help" ? 0 : 1);
+}

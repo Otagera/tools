@@ -1,0 +1,64 @@
+# Tools: deployed by Coolify as a Docker Compose resource, next to comics,
+# couch and kudi.
+#
+# CI builds the image and pushes it to GHCR; the host only pulls. There is
+# deliberately no `build:` here: Coolify holds only this file, not the repo.
+# To run locally: `docker build -t ghcr.io/otagera/tools:latest .` first.
+#
+# As in comics and kudi: volume sources, ports, domains and labels are
+# written out in full, because Coolify interpolates `environment:` only.
+# Leave the domain field in Coolify empty -- routing is declared here -- and
+# keep DNS for the domain unproxied (grey cloud) for the HTTP-01 challenge.
+
+services:
+  tools:
+    image: ${TOOLS_IMAGE:-ghcr.io/otagera/tools:latest}
+    # A deploy triggered from CI restarts the service; without this Docker
+    # reuses the :latest it already has and the new build never runs.
+    pull_policy: always
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ:-Africa/Lagos}
+      - CHATTERBOX_API_URL=${CHATTERBOX_API_URL:-https://chatterbox.otagera.xyz}
+      - CHATTERBOX_APP_NAME=${CHATTERBOX_APP_NAME}
+      - CHATTERBOX_API_SECRET=${CHATTERBOX_API_SECRET}
+      # Passkey sign-in. The setup code only registers the first passkey (or
+      # one after `cli passkeys reset`). Required: without it, anything you
+      # drop is open to the internet.
+      - TOOLS_SETUP_CODE=${TOOLS_SETUP_CODE}
+      # Passkeys are bound to this origin; it must match the public URL.
+      - TOOLS_ORIGIN=${TOOLS_ORIGIN:-https://tools.otagera.xyz}
+      # Storage. Files live on the Hetzner volume, shared with the comics
+      # cache (which budgets 80% of it), so Tools has a hard quota: uploads
+      # that don't fit are refused. Hetzner volumes grow live if it's tight.
+      - TOOLS_QUOTA_MB=${TOOLS_QUOTA_MB:-3072}
+      - TOOLS_MAX_FILE_MB=${TOOLS_MAX_FILE_MB:-2048}
+      - TOOLS_FILE_DAYS=${TOOLS_FILE_DAYS:-7}
+    volumes:
+      # Database, files and uploads in progress, on the volume (never root).
+      # Back up tools.db.
+      - /mnt/HC_Volume_106816620/tools:/data
+    ports:
+      - "127.0.0.1:3005:3000"
+    networks:
+      - proxy
+    labels:
+      - tools.role=web
+      - traefik.enable=true
+      - traefik.docker.network=coolify
+      - traefik.http.routers.http-tools.entryPoints=http
+      - traefik.http.routers.http-tools.rule=Host(`tools.otagera.xyz`)
+      - traefik.http.routers.http-tools.middlewares=redirect-to-https
+      - traefik.http.routers.http-tools.service=tools
+      - traefik.http.routers.https-tools.entryPoints=https
+      - traefik.http.routers.https-tools.rule=Host(`tools.otagera.xyz`)
+      - traefik.http.routers.https-tools.middlewares=gzip
+      - traefik.http.routers.https-tools.service=tools
+      - traefik.http.routers.https-tools.tls=true
+      - traefik.http.routers.https-tools.tls.certresolver=letsencrypt
+      - traefik.http.services.tools.loadbalancer.server.port=3000
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-coolify}

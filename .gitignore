@@ -1,0 +1,20 @@
+node_modules
+.DS_Store
+.env
+.env.*
+!.env.example
+.data
+.output
+.nitro
+.tanstack
+.vinxi
+dist
+
+# Personal data
+/data/
+*.sqlite
+*.csv
+.cache
+# Databases and backups
+*.db
+*.db-*

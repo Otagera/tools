@@ -1,0 +1,38 @@
+name: Deploy
+
+# Test, then build the image, push it to GHCR and redeploy on Coolify.
+# The deploy logic lives in Otagera/workflows; this file only says "use it".
+# Wired by `new-app`: COOLIFY_TOKEN (secret) + COOLIFY_WEBHOOK (variable).
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck && npm run check && npm test
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request'
+    uses: Otagera/workflows/.github/workflows/build-deploy.yml@main
+    with:
+      webhook: ${{ vars.COOLIFY_WEBHOOK }}
+      build-args: |
+        TOOLS_VERSION=${{ github.sha }}
+    secrets: inherit
