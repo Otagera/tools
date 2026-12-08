@@ -1,7 +1,8 @@
 import { startRegistration } from "@simplewebauthn/browser";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../lib/drop.ts";
+import { bookmarklet } from "../lib/links.ts";
 
 export const Route = createFileRoute("/settings")({ component: SettingsPage });
 
@@ -24,6 +25,7 @@ function SettingsPage() {
 	return (
 		<div className="space-y-4">
 			<Notifications />
+			<ChromeLinks />
 			<CliTokens />
 			<Passkeys />
 			<button
@@ -154,6 +156,79 @@ function Notifications() {
 				</div>
 			)}
 			{msg && <p className="text-[13px] muted">{msg}</p>}
+		</Section>
+	);
+}
+
+// ------------------------------------------------------------ Chrome + Links
+
+function ChromeLinks() {
+	const button = useRef<HTMLAnchorElement>(null);
+	const [origin, setOrigin] = useState("");
+	const [copied, setCopied] = useState(false);
+
+	useEffect(() => {
+		setOrigin(location.origin);
+		// React refuses javascript: URLs in markup, so the bookmarklet's href
+		// is set directly. Dragging the link to the bookmarks bar keeps it.
+		button.current?.setAttribute("href", bookmarklet(location.origin));
+	}, []);
+
+	const searchUrl = `${origin}/links?q=%s`;
+
+	return (
+		<Section title="Links from Chrome (Mac)">
+			<div className="space-y-2">
+				<p className="text-[14px] font-medium">Save button</p>
+				<p className="text-[14px] muted">
+					Drag this to your bookmarks bar. On any page, click it to save the
+					page to Links, with an optional note and tags.
+				</p>
+				{/* biome-ignore lint/a11y/useValidAnchor: a bookmarklet: it exists to be dragged to the bookmarks bar, its real href is set on mount */}
+				<a
+					ref={button}
+					href="#save"
+					onClick={(e) => e.preventDefault()}
+					className="btn btn-accent inline-block px-4 py-2 text-[14px]"
+					title="Drag me to the bookmarks bar"
+				>
+					Save to Tools
+				</a>
+			</div>
+			<div className="space-y-2">
+				<p className="text-[14px] font-medium">Search from the address bar</p>
+				<ol className="list-decimal space-y-1 pl-5 text-[14px] muted">
+					<li>
+						Open <code className="tnum">chrome://settings/searchEngines</code>,
+						then next to “Site search” click <b>Add</b>.
+					</li>
+					<li>
+						Name <b>Links</b>, shortcut <b>l</b>, URL:
+					</li>
+				</ol>
+				<div className="flex items-center gap-2">
+					<code
+						className="tnum min-w-0 flex-1 truncate rounded-lg px-3 py-2 text-[13px]"
+						style={{ background: "var(--field)" }}
+					>
+						{searchUrl}
+					</code>
+					<button
+						type="button"
+						className="btn px-3 py-1.5 text-[13px]"
+						onClick={async () => {
+							await navigator.clipboard.writeText(searchUrl);
+							setCopied(true);
+							setTimeout(() => setCopied(false), 1500);
+						}}
+					>
+						{copied ? "Copied" : "Copy"}
+					</button>
+				</div>
+				<p className="text-[14px] muted">
+					Then type <b>l</b>, a space and your words in the address bar.
+				</p>
+			</div>
 		</Section>
 	);
 }

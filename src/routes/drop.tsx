@@ -11,6 +11,7 @@ import {
 	timeAgo,
 	uploadFile,
 } from "../lib/drop.ts";
+import { firstUrl, type Link } from "../lib/links.ts";
 
 export const Route = createFileRoute("/drop")({
 	validateSearch: (
@@ -76,7 +77,10 @@ function DropPage() {
 		es.onmessage = (m) => {
 			const e = JSON.parse(m.data) as
 				| { type: "added" | "updated"; item: DropItem }
-				| { type: "removed"; id: string };
+				| { type: "removed"; id: string }
+				| { type: "link"; id: string };
+			// Link events share the stream; they're the Links page's business.
+			if (e.type === "link") return;
 			setItems((prev) => {
 				if (e.type === "removed") return prev.filter((i) => i.id !== e.id);
 				const rest = prev.filter((i) => i.id !== e.item.id);
@@ -367,6 +371,7 @@ function ItemCard({ item, me }: { item: DropItem; me?: string }) {
 		typeof location !== "undefined" && location.hash === `#${item.id}`;
 	const available = item.local;
 	const url = soleUrl(item.text);
+	const link = item.kind === "text" ? firstUrl(item.text) : null;
 	const fileUrl = `/api/items/${item.id}/file`;
 
 	async function copy() {
@@ -487,6 +492,7 @@ function ItemCard({ item, me }: { item: DropItem; me?: string }) {
 						Open
 					</a>
 				)}
+				{link && <SaveLinkButton url={link} />}
 				{item.kind === "file" && available && (
 					<a
 						href={fileUrl}
@@ -521,5 +527,37 @@ function ItemCard({ item, me }: { item: DropItem; me?: string }) {
 				</button>
 			</div>
 		</article>
+	);
+}
+
+/** Keep a link from Drop in Links (it stays in Drop too). */
+function SaveLinkButton({ url }: { url: string }) {
+	const [state, setState] = useState<"idle" | "saving" | "saved" | "error">(
+		"idle",
+	);
+	return (
+		<button
+			type="button"
+			className="btn px-3 py-1.5 text-[13px]"
+			disabled={state === "saving" || state === "saved"}
+			onClick={async () => {
+				setState("saving");
+				try {
+					await api<{ link: Link }>("/api/links", {
+						method: "POST",
+						json: { url },
+					});
+					setState("saved");
+				} catch {
+					setState("error");
+				}
+			}}
+		>
+			{state === "saved"
+				? "Saved to Links"
+				: state === "error"
+					? "Couldn't save"
+					: "Save link"}
+		</button>
 	);
 }

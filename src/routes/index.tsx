@@ -12,6 +12,11 @@ const TOOLS = [
 		name: "Drop",
 		what: "Send text, links and files between your phone and Mac.",
 	},
+	{
+		to: "/links",
+		name: "Links",
+		what: "Save pages and find them again by what they said.",
+	},
 ] as const;
 
 function Home() {

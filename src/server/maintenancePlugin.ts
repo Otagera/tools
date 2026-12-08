@@ -5,6 +5,7 @@
 
 import { definePlugin } from "nitro";
 import { runMaintenance } from "./drop/files.ts";
+import { resumePendingFetches } from "./links/store.ts";
 import { createLogger } from "./log.ts";
 
 const log = createLogger("maintenance");
@@ -21,6 +22,8 @@ export default definePlugin(() => {
 			log.error("MAINTENANCE_FAILED", undefined, e);
 		}
 	};
+	// Links saved just before a restart still need their page fetched.
+	setTimeout(() => resumePendingFetches(), 5_000).unref?.();
 	setTimeout(tick, 30_000).unref?.();
 	setInterval(tick, 30 * 60_000).unref?.();
 });

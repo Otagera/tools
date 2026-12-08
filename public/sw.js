@@ -1,7 +1,8 @@
 /*
  * Tools service worker (shape borrowed from Kudi's).
  *
- * 1. Android's share sheet POSTs to /share. Text is sent straight to the
+ * 1. Android's share sheet POSTs to /share. A link (no files) opens /shared
+ *    to choose Send to Mac or Save link; other text is sent straight to the
  *    API; files are parked in a cache and /drop uploads them in chunks with
  *    a progress bar (a big video can't be pushed in one request: Traefik
  *    cuts requests off after 60s).
@@ -10,7 +11,7 @@
  *    The API and /auth are never cached.
  */
 
-const CACHE = "tools-v1";
+const CACHE = "tools-v2";
 const SHARED = "tools-shared";
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -69,6 +70,15 @@ async function receiveShare(req) {
 		}
 		if (text && files.length > 1) await postText(text);
 		return Response.redirect(`/drop?shared=${files.length}`, 303);
+	}
+	// A link: let the person choose between Drop and Links.
+	if (/https?:\/\//.test(text)) {
+		const q = new URLSearchParams();
+		for (const k of ["title", "text", "url"]) {
+			const v = form.get(k);
+			if (typeof v === "string" && v.trim()) q.set(k, v.trim());
+		}
+		return Response.redirect(`/shared?${q}`, 303);
 	}
 	if (text) {
 		const ok = await postText(text);

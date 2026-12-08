@@ -17,6 +17,12 @@
  *   GET    /api/events                      Server-Sent Events: added/updated/removed
  *   GET    /api/push/key | POST /api/push/subscribe | /unsubscribe | /test
  *   GET    /api/tokens | POST /api/tokens {name, device} | DELETE /api/tokens/:id   (browser only)
+ *   GET    /api/links?q=&tag=&site=&limit=&offset=    search (newest first without q)
+ *   POST   /api/links            {url, title?, note?, tags?}  -> {link, existed}
+ *   POST   /api/links/import     {links: [{url, title?, tags?, addedAt?}]}
+ *   GET    /api/links/tags
+ *   GET    /api/links/:id | PATCH {title?, note?, tags?} | DELETE
+ *   POST   /api/links/:id/refetch
  */
 
 import { defineEventHandler } from "h3";
@@ -46,6 +52,18 @@ import {
 	onDropEvent,
 	setPinned,
 } from "./drop/store.ts";
+import {
+	deleteLink,
+	enqueueFetch,
+	getLink,
+	importLinks,
+	LinkError,
+	linkCount,
+	saveLink,
+	searchLinks,
+	tagCounts,
+	updateLink,
+} from "./links/store.ts";
 import { createLogger } from "./log.ts";
 import {
 	removeSubscription,
@@ -263,6 +281,78 @@ async function route(req: Request): Promise<Response> {
 		}
 	}
 
+	// ---- links
+	if (parts[0] === "links") {
+		const id = parts[1];
+		if (!id && m === "GET") {
+			const p = url.searchParams;
+			return json({
+				...searchLinks({
+					q: p.get("q") ?? undefined,
+					tag: p.get("tag") ?? undefined,
+					site: p.get("site") ?? undefined,
+					limit: Number(p.get("limit")) || undefined,
+					offset: Number(p.get("offset")) || undefined,
+				}),
+				total: linkCount(),
+			});
+		}
+		if (!id && m === "POST") {
+			const b = await body<{
+				url: string;
+				title: string;
+				note: string;
+				tags: string[] | string;
+			}>(req);
+			const r = saveLink({
+				url: String(b.url ?? ""),
+				title: typeof b.title === "string" ? b.title : null,
+				note: typeof b.note === "string" ? b.note.slice(0, 5000) : null,
+				tags: b.tags ?? null,
+				device,
+			});
+			return json(r, r.existed ? 200 : 201);
+		}
+		if (id === "import" && m === "POST") {
+			const b = await body<{
+				links: {
+					url: string;
+					title?: string;
+					tags?: string[];
+					addedAt?: string;
+				}[];
+			}>(req);
+			if (!Array.isArray(b.links))
+				return json({ error: "Expected links: []." }, 400);
+			return json(importLinks(b.links, device));
+		}
+		if (id === "tags" && m === "GET") return json(tagCounts());
+		if (id && !parts[2]) {
+			if (m === "GET") {
+				const link = getLink(id);
+				return link ? json(link) : json({ error: "Not found." }, 404);
+			}
+			if (m === "PATCH") {
+				const b = await body<{
+					title: string | null;
+					note: string | null;
+					tags: string[] | string | null;
+				}>(req);
+				const link = updateLink(id, b);
+				return link ? json(link) : json({ error: "Not found." }, 404);
+			}
+			if (m === "DELETE") {
+				deleteLink(id);
+				return json({ ok: true });
+			}
+		}
+		if (id && parts[2] === "refetch" && m === "POST") {
+			if (!getLink(id)) return json({ error: "Not found." }, 404);
+			enqueueFetch(id);
+			return json({ ok: true });
+		}
+	}
+
 	return json({ error: "Not found." }, 404);
 }
 
@@ -273,6 +363,8 @@ export default defineEventHandler(async (event) => {
 	} catch (error) {
 		if (error instanceof DropError)
 			return json({ error: error.message, ...error.extra }, error.status);
+		if (error instanceof LinkError)
+			return json({ error: error.message }, error.status);
 		log.error("API_FAILED", { path: new URL(req.url).pathname }, error);
 		return json({ error: "Something went wrong." }, 500);
 	}

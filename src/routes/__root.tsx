@@ -68,6 +68,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 const NAV = [
 	{ to: "/", label: "Home" },
 	{ to: "/drop", label: "Drop" },
+	{ to: "/links", label: "Links" },
 	{ to: "/settings", label: "Settings" },
 ] as const;
 
@@ -79,7 +80,8 @@ function Layout() {
 			navigator.serviceWorker.register("/sw.js").catch(() => {});
 	}, []);
 
-	if (path === "/login") {
+	// Sign-in and the bookmark-bar popup get no header or tabs.
+	if (path === "/login" || path === "/links/save") {
 		return (
 			<div className="px-4">
 				<Outlet />
@@ -130,6 +132,8 @@ function Layout() {
 const ICON_PATHS: Record<string, string> = {
 	Home: "M4 11l8-7 8 7M6 9.5V20h12V9.5",
 	Drop: "M12 4v11M7 10l5 5 5-5M5 20h14",
+	Links:
+		"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
 	Settings:
 		"M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12h2M3 12h2M12 3v2M12 19v2M17 7l1.4-1.4M5.6 18.4 7 17M17 17l1.4 1.4M5.6 5.6 7 7",
 };

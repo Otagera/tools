@@ -94,4 +94,51 @@ export const migrations: Array<{
 		);
 		`,
 	},
+	{
+		name: "002_links",
+		sql: `
+		-- Links: saved pages, found again by searching what they said. Tags
+		-- are stored as ",a,b," so a tag filter is a LIKE on ",tag,".
+		CREATE TABLE link (
+			id            TEXT PRIMARY KEY,   -- time-sortable, like drop items
+			url           TEXT NOT NULL UNIQUE, -- normalised (tracking params dropped)
+			title         TEXT,
+			description   TEXT,
+			site          TEXT NOT NULL,      -- hostname without www.
+			icon          TEXT,               -- favicon URL
+			note          TEXT,
+			tags          TEXT NOT NULL DEFAULT ',',
+			content       TEXT,               -- the page's readable text, capped
+			fetch_status  TEXT NOT NULL DEFAULT 'pending'
+			              CHECK (fetch_status IN ('pending','ok','failed')),
+			fetch_error   TEXT,
+			device        TEXT NOT NULL,
+			created_at    TEXT NOT NULL,
+			updated_at    TEXT NOT NULL
+		);
+		CREATE INDEX link_site ON link (site);
+
+		-- Full-text index over the link table (external content: the text
+		-- lives once, in link). Porter stemming so "recipe" finds "recipes".
+		CREATE VIRTUAL TABLE link_fts USING fts5(
+			title, description, note, tags, url, content,
+			content = 'link', content_rowid = 'rowid',
+			tokenize = 'porter unicode61 remove_diacritics 2'
+		);
+		CREATE TRIGGER link_ai AFTER INSERT ON link BEGIN
+			INSERT INTO link_fts (rowid, title, description, note, tags, url, content)
+			VALUES (new.rowid, new.title, new.description, new.note, replace(new.tags, ',', ' '), new.url, new.content);
+		END;
+		CREATE TRIGGER link_ad AFTER DELETE ON link BEGIN
+			INSERT INTO link_fts (link_fts, rowid, title, description, note, tags, url, content)
+			VALUES ('delete', old.rowid, old.title, old.description, old.note, replace(old.tags, ',', ' '), old.url, old.content);
+		END;
+		CREATE TRIGGER link_au AFTER UPDATE ON link BEGIN
+			INSERT INTO link_fts (link_fts, rowid, title, description, note, tags, url, content)
+			VALUES ('delete', old.rowid, old.title, old.description, old.note, replace(old.tags, ',', ' '), old.url, old.content);
+			INSERT INTO link_fts (rowid, title, description, note, tags, url, content)
+			VALUES (new.rowid, new.title, new.description, new.note, replace(new.tags, ',', ' '), new.url, new.content);
+		END;
+		`,
+	},
 ];

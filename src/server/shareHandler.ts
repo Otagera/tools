@@ -33,6 +33,14 @@ export default defineEventHandler(async (event) => {
 		const files = form
 			.getAll("files")
 			.filter((f): f is File => typeof f !== "string" && f.size > 0);
+		if (!files.length && /https?:\/\//.test(text)) {
+			const q = new URLSearchParams();
+			for (const k of ["title", "text", "url"]) {
+				const v = form.get(k);
+				if (typeof v === "string" && v.trim()) q.set(k, v.trim());
+			}
+			return go(`/shared?${q}`);
+		}
 		for (const f of files)
 			notifyNewItem(
 				await saveBlob(f, device, files.length === 1 ? text || null : null),

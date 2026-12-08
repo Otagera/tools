@@ -15,6 +15,10 @@
  *   tools ls [n]                recent items
  *   tools open                  open Drop in the browser
  *
+ *   tools save <url> [-n note] [-t tag,tag]   save to Links
+ *   tools find <words>          search Links
+ *   tools import-bookmarks [file]   Chrome bookmarks into Links (folders become tags)
+ *
  * --use-system-ca (in the shebang): trust the macOS keychain's certificates,
  * so it works behind a TLS-inspecting network (e.g. a work proxy) the way
  * curl and browsers do.
@@ -24,7 +28,13 @@
  */
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { createWriteStream, existsSync, openAsBlob, statSync } from "node:fs";
+import {
+	createWriteStream,
+	existsSync,
+	openAsBlob,
+	readFileSync,
+	statSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { basename, extname, join } from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -303,6 +313,96 @@ async function login() {
 	console.log("Logged in; the token is in your keychain.");
 }
 
+// ------------------------------------------------------------------ links
+
+function flag(args, name) {
+	const i = args.indexOf(name);
+	if (i < 0) return undefined;
+	const v = args[i + 1];
+	args.splice(i, 2);
+	return v;
+}
+
+async function saveLink(args) {
+	const note = flag(args, "-n");
+	const tags = flag(args, "-t");
+	const url = args[0];
+	if (!url) die("usage: tools save <url> [-n note] [-t tag,tag]");
+	const { data } = await apiJson("/api/links", {
+		method: "POST",
+		json: { url, note, tags },
+	});
+	console.log(
+		`${data.existed ? "already saved" : "saved"}: ${data.link.title ?? data.link.url}`,
+	);
+}
+
+async function findLinks(words) {
+	const q = words.join(" ");
+	const { data } = await apiJson(
+		`/api/links?limit=15${q ? `&q=${encodeURIComponent(q)}` : ""}`,
+	);
+	if (!data.links.length) return console.log("nothing matches");
+	const bold = (s) => (process.stdout.isTTY ? `\x1b[1m${s}\x1b[0m` : s);
+	const dim = (s) => (process.stdout.isTTY ? `\x1b[2m${s}\x1b[0m` : s);
+	for (const l of data.links) {
+		console.log(bold(l.title ?? l.url));
+		console.log(`  ${l.url}`);
+		const extra = [l.tags.map((t) => `#${t}`).join(" "), l.note].filter(
+			Boolean,
+		);
+		if (extra.length) console.log(dim(`  ${extra.join("  ·  ")}`));
+		if (l.snippet)
+			console.log(dim(`  ${l.snippet.replace(/\s+/g, " ").slice(0, 160)}`));
+	}
+}
+
+const CHROME_BOOKMARKS = join(
+	homedir(),
+	"Library/Application Support/Google/Chrome/Default/Bookmarks",
+);
+
+/** Chrome's Bookmarks JSON, flattened: folder path → tags, WebKit time → ISO. */
+function readChromeBookmarks(file) {
+	const json = JSON.parse(readFileSync(file, "utf8"));
+	const out = [];
+	const walk = (node, path) => {
+		if (node.type === "url") {
+			if (!/^https?:/i.test(node.url)) return;
+			// date_added: microseconds since 1601-01-01.
+			const ms = Number(node.date_added) / 1000 - 11644473600000;
+			out.push({
+				url: node.url,
+				title: node.name || undefined,
+				tags: path,
+				addedAt: ms > 0 ? new Date(ms).toISOString() : undefined,
+			});
+		} else
+			for (const c of node.children ?? [])
+				walk(c, node.root ? path : [...path, node.name]);
+	};
+	for (const root of Object.values(json.roots ?? {}))
+		if (root && typeof root === "object" && root.children)
+			walk({ ...root, root: true }, []);
+	return out;
+}
+
+async function importBookmarks(file = CHROME_BOOKMARKS) {
+	if (!existsSync(file))
+		die(
+			`no bookmarks file at ${file}. Pass the path (another Chrome profile?).`,
+		);
+	const links = readChromeBookmarks(file);
+	if (!links.length) die("no web bookmarks found");
+	const { data } = await apiJson("/api/links/import", {
+		method: "POST",
+		json: { links },
+	});
+	console.log(
+		`imported ${data.added} new, ${data.existing} already saved${data.invalid ? `, ${data.invalid} skipped` : ""}. Pages are being fetched in the background.`,
+	);
+}
+
 const [cmd = "help", ...args] = process.argv.slice(2);
 
 // A network failure should say so, not dump a stack trace.
@@ -331,12 +431,21 @@ switch (cmd) {
 	case "login":
 		await login();
 		break;
+	case "save":
+		await saveLink(args);
+		break;
+	case "find":
+		await findLinks(args);
+		break;
+	case "import-bookmarks":
+		await importBookmarks(args[0]);
+		break;
 	case "open":
 		spawnSync("open", [`${BASE}/drop`]);
 		break;
 	default:
 		console.log(
-			"usage: tools push [file...] | push -t text | pull [id] | ls [n] | open | login",
+			"usage: tools push [file...] | push -t text | pull [id] | ls [n] | open | login\n       tools save <url> [-n note] [-t tags] | find <words> | import-bookmarks [file]",
 		);
 		process.exit(cmd === "help" ? 0 : 1);
 }

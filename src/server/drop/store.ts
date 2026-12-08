@@ -101,7 +101,9 @@ export function newId(now = Date.now()): string {
 export type DropEvent =
 	| { type: "added"; item: DropItem }
 	| { type: "updated"; item: DropItem }
-	| { type: "removed"; id: string };
+	| { type: "removed"; id: string }
+	/** A link was saved, changed, fetched or deleted: refetch it by id. */
+	| { type: "link"; id: string };
 
 const listeners = new Set<(e: DropEvent) => void>();
 

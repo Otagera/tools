@@ -54,6 +54,29 @@ after 60 seconds. Maintenance runs every 30 minutes in-process (and after
 each upload): `docker exec <container> node src/server/cli.ts maintenance`
 runs it by hand.
 
+## Links
+
+Bookmarks you can find again: every saved page is fetched once and its
+readable text indexed (SQLite FTS5, with stemming), so search matches what
+the page *said*, not just its title.
+
+- **Android:** *Share → Tools* on a link opens a choice: *Send to Mac* (Drop)
+  or *Save link*, with an optional note. Files and plain text still go
+  straight to Drop.
+- **Mac, Chrome:** Settings has a *Save to Tools* button to drag to the
+  bookmarks bar, and the address-bar shortcut (`l <words>` →
+  `/links?q=%s`).
+- **From Drop:** *Save link* on any link.
+- **Terminal:** `tools save <url> [-n note] [-t tag,tag]`, `tools find <words>`,
+  `tools import-bookmarks` (Chrome's bookmarks; folders become tags,
+  original dates kept).
+
+Saving the same URL again (tracking params ignored) merges the note and
+tags. Pages behind logins or bot walls save without text. The server only
+fetches public addresses: every hop, redirects included, is checked against
+private and link-local ranges, so a saved URL can't reach lumina-1's own
+network.
+
 ## Develop
 
 ```sh

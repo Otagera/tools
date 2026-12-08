@@ -13,6 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as DropRouteImport } from './routes/drop'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SharedRouteImport } from './routes/shared'
+import { Route as LinksIndexRouteImport } from './routes/links.index'
+import { Route as LinksSaveRouteImport } from './routes/links.save'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +37,39 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SharedRoute = SharedRouteImport.update({
+  id: '/shared',
+  path: '/shared',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LinksIndexRoute = LinksIndexRouteImport.update({
+  id: '/links/',
+  path: '/links/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LinksSaveRoute = LinksSaveRouteImport.update({
+  id: '/links/save',
+  path: '/links/save',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/drop': typeof DropRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
+  '/shared': typeof SharedRoute
+  '/links/save': typeof LinksSaveRoute
+  '/links/': typeof LinksIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/drop': typeof DropRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
+  '/shared': typeof SharedRoute
+  '/links/save': typeof LinksSaveRoute
+  '/links': typeof LinksIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +77,38 @@ export interface FileRoutesById {
   '/drop': typeof DropRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
+  '/shared': typeof SharedRoute
+  '/links/save': typeof LinksSaveRoute
+  '/links/': typeof LinksIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/drop' | '/login' | '/settings'
+  fullPaths:
+    | '/'
+    | '/drop'
+    | '/login'
+    | '/settings'
+    | '/shared'
+    | '/links/save'
+    | '/links/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/drop' | '/login' | '/settings'
-  id: '__root__' | '/' | '/drop' | '/login' | '/settings'
+  to:
+    | '/'
+    | '/drop'
+    | '/login'
+    | '/settings'
+    | '/shared'
+    | '/links/save'
+    | '/links'
+  id:
+    | '__root__'
+    | '/'
+    | '/drop'
+    | '/login'
+    | '/settings'
+    | '/shared'
+    | '/links/save'
+    | '/links/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +116,9 @@ export interface RootRouteChildren {
   DropRoute: typeof DropRoute
   LoginRoute: typeof LoginRoute
   SettingsRoute: typeof SettingsRoute
+  SharedRoute: typeof SharedRoute
+  LinksSaveRoute: typeof LinksSaveRoute
+  LinksIndexRoute: typeof LinksIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +151,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/shared': {
+      id: '/shared'
+      path: '/shared'
+      fullPath: '/shared'
+      preLoaderRoute: typeof SharedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/links/': {
+      id: '/links/'
+      path: '/links'
+      fullPath: '/links/'
+      preLoaderRoute: typeof LinksIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/links/save': {
+      id: '/links/save'
+      path: '/links/save'
+      fullPath: '/links/save'
+      preLoaderRoute: typeof LinksSaveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +180,9 @@ const rootRouteChildren: RootRouteChildren = {
   DropRoute: DropRoute,
   LoginRoute: LoginRoute,
   SettingsRoute: SettingsRoute,
+  SharedRoute: SharedRoute,
+  LinksSaveRoute: LinksSaveRoute,
+  LinksIndexRoute: LinksIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
