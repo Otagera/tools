@@ -38,8 +38,8 @@ services:
       # Database, files and uploads in progress, on the volume (never root).
       # Back up tools.db.
       - /mnt/HC_Volume_106816620/tools:/data
-    ports:
-      - "127.0.0.1:3005:3000"
+    # No host port: Traefik reaches the container on the proxy network, and
+    # a published port can collide with another app's (3005 already did).
     networks:
       - proxy
     labels:
