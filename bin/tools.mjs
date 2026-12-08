@@ -56,17 +56,23 @@ function token() {
 }
 
 async function api(path, init = {}) {
-	const res = await fetch(`${BASE}${path}`, {
-		...init,
-		headers: {
-			Authorization: `Bearer ${token()}`,
-			...(init.json ? { "Content-Type": "application/json" } : {}),
-			...init.headers,
-		},
-		body: init.json ? JSON.stringify(init.json) : init.body,
-	});
-	if (res.status === 401) die("the token was refused. Run `tools login`.");
-	return res;
+	// 502/503/504 come from the proxy while the app restarts (a deploy takes
+	// a few seconds), so the request never reached it: safe to retry.
+	for (let attempt = 0; ; attempt++) {
+		const res = await fetch(`${BASE}${path}`, {
+			...init,
+			headers: {
+				Authorization: `Bearer ${token()}`,
+				...(init.json ? { "Content-Type": "application/json" } : {}),
+				...init.headers,
+			},
+			body: init.json ? JSON.stringify(init.json) : init.body,
+		});
+		if (res.status === 401) die("the token was refused. Run `tools login`.");
+		if (![502, 503, 504].includes(res.status) || attempt >= 4) return res;
+		if (attempt === 0) console.error("tools: server restarting, retrying...");
+		await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
+	}
 }
 
 async function apiJson(path, init) {
