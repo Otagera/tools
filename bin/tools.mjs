@@ -59,14 +59,17 @@ async function api(path, init = {}) {
 	// 502/503/504 come from the proxy while the app restarts (a deploy takes
 	// a few seconds), so the request never reached it: safe to retry.
 	for (let attempt = 0; ; attempt++) {
+		// A stream can only be sent once, so a retried upload asks for a new one.
+		const body = typeof init.body === "function" ? init.body() : init.body;
 		const res = await fetch(`${BASE}${path}`, {
 			...init,
+			...(body instanceof ReadableStream ? { duplex: "half" } : {}),
 			headers: {
 				Authorization: `Bearer ${token()}`,
 				...(init.json ? { "Content-Type": "application/json" } : {}),
 				...init.headers,
 			},
-			body: init.json ? JSON.stringify(init.json) : init.body,
+			body: init.json ? JSON.stringify(init.json) : body,
 		});
 		if (res.status === 401) die("the token was refused. Run `tools login`.");
 		if (![502, 503, 504].includes(res.status) || attempt >= 4) return res;
@@ -84,11 +87,13 @@ async function apiJson(path, init) {
 }
 
 const size = (n) =>
-	n < 1048576
-		? `${(n / 1024).toFixed(0)} KB`
-		: n < 1073741824
-			? `${(n / 1048576).toFixed(1)} MB`
-			: `${(n / 1073741824).toFixed(2)} GB`;
+	n < 1024
+		? `${Math.round(n)} B`
+		: n < 1048576
+			? `${(n / 1024).toFixed(0)} KB`
+			: n < 1073741824
+				? `${(n / 1048576).toFixed(1)} MB`
+				: `${(n / 1073741824).toFixed(2)} GB`;
 
 const MIME = {
 	".jpg": "image/jpeg",
@@ -108,6 +113,50 @@ const MIME = {
 	".json": "application/json",
 };
 
+/** A live progress line on stderr (only in a terminal), at most ~10 redraws a second. */
+function progressBar(name, total) {
+	const tty = process.stderr.isTTY;
+	const started = Date.now();
+	let last = 0;
+	const label = name.length > 28 ? `${name.slice(0, 25)}...` : name;
+	return {
+		update(done, force = false) {
+			if (!tty) return;
+			const now = Date.now();
+			if (!force && now - last < 100) return;
+			last = now;
+			const frac = total ? Math.min(done / total, 1) : 1;
+			const width = 24;
+			const filled = Math.round(frac * width);
+			const secs = Math.max((now - started) / 1000, 0.001);
+			const rate = done / secs;
+			const eta =
+				rate > 0 && done < total ? Math.ceil((total - done) / rate) : 0;
+			const line = `${label}  ${"█".repeat(filled)}${"░".repeat(width - filled)} ${String(Math.floor(frac * 100)).padStart(3)}%  ${size(done)} / ${size(total)}  ${size(rate)}/s${eta ? `  ${eta}s left` : ""}`;
+			process.stderr.write(`\r${line}\x1b[K`);
+		},
+		clear() {
+			if (tty) process.stderr.write("\r\x1b[K");
+		},
+	};
+}
+
+/** A chunk of the file as a stream that reports each piece as it's sent. */
+function countingStream(blob, onBytes) {
+	const reader = blob.stream().getReader();
+	return new ReadableStream({
+		async pull(controller) {
+			const { done, value } = await reader.read();
+			if (done) return controller.close();
+			onBytes(value.byteLength);
+			controller.enqueue(value);
+		},
+		cancel(reason) {
+			return reader.cancel(reason);
+		},
+	});
+}
+
 async function pushFile(path) {
 	if (!existsSync(path)) die(`no such file: ${path}`);
 	const st = statSync(path);
@@ -122,34 +171,50 @@ async function pushFile(path) {
 			size: st.size,
 		},
 	});
+	const bar = progressBar(name, st.size);
+	bar.update(0, true);
 	let offset = 0;
 	let failures = 0;
 	while (offset < st.size) {
+		const start = offset;
+		let sent = 0;
 		try {
 			const { status, data } = await apiJson(
 				`/api/uploads/${up.id}?offset=${offset}`,
 				{
 					method: "PUT",
-					body: blob.slice(offset, offset + up.chunkBytes),
+					body: () => {
+						sent = 0;
+						return countingStream(
+							blob.slice(start, start + up.chunkBytes),
+							(n) => {
+								sent += n;
+								bar.update(start + sent);
+							},
+						);
+					},
 				},
 			);
-			if (status === 409 && typeof data.received !== "number")
+			if (status === 409 && typeof data.received !== "number") {
+				bar.clear();
 				die(data.error ?? "upload rejected");
+			}
+			// The server says how much it has; resume from there.
 			offset = data.received;
 			failures = 0;
-			if (process.stderr.isTTY)
-				process.stderr.write(
-					`\r${name}  ${Math.floor((offset / st.size) * 100)}%  `,
-				);
+			bar.update(offset, true);
 		} catch (e) {
-			if (++failures > 4) die(`upload failed: ${e.message}`);
+			if (++failures > 4) {
+				bar.clear();
+				die(`upload failed: ${e.message}`);
+			}
 			await new Promise((r) => setTimeout(r, 1000 * failures));
 		}
 	}
 	const { data: item } = await apiJson(`/api/uploads/${up.id}/finish`, {
 		method: "POST",
 	});
-	if (process.stderr.isTTY) process.stderr.write("\r");
+	bar.clear();
 	console.log(`sent ${item.name} (${size(item.size)})`);
 }
 
