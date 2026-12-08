@@ -17,7 +17,9 @@
  *
  *   tools save <url> [-n note] [-t tag,tag]   save to Links
  *   tools find <words>          search Links
- *   tools import-bookmarks [file]   Chrome bookmarks into Links (folders become tags)
+ *   tools import-bookmarks [--profile name] [file]
+ *                               Chrome bookmarks into Links (folders become tags);
+ *                               default: the Chrome profile you used last
  *
  * --use-system-ca (in the shebang): trust the macOS keychain's certificates,
  * so it works behind a TLS-inspecting network (e.g. a work proxy) the way
@@ -357,10 +359,43 @@ async function findLinks(words) {
 	}
 }
 
-const CHROME_BOOKMARKS = join(
-	homedir(),
-	"Library/Application Support/Google/Chrome/Default/Bookmarks",
-);
+const CHROME_DIR = join(homedir(), "Library/Application Support/Google/Chrome");
+
+/**
+ * The bookmark files of the Chrome profile you use: the last-used one per
+ * Chrome's "Local State" (or the one named with --profile), plus its
+ * AccountBookmarks file (bookmarks synced with a Google account live there
+ * in newer Chrome, separately from Bookmarks).
+ */
+function chromeProfile(wanted) {
+	let info = {};
+	let last = "Default";
+	try {
+		const state = JSON.parse(
+			readFileSync(join(CHROME_DIR, "Local State"), "utf8"),
+		);
+		info = state.profile?.info_cache ?? {};
+		last = state.profile?.last_used ?? last;
+	} catch {}
+	let dir = last;
+	if (wanted) {
+		const match = Object.entries(info).find(
+			([d, v]) =>
+				d === wanted || v.name?.toLowerCase() === wanted.toLowerCase(),
+		);
+		if (!match)
+			die(
+				`no Chrome profile "${wanted}". Profiles: ${Object.entries(info)
+					.map(([d, v]) => `${v.name} (${d})`)
+					.join(", ")}`,
+			);
+		dir = match[0];
+	}
+	const files = ["Bookmarks", "AccountBookmarks"]
+		.map((f) => join(CHROME_DIR, dir, f))
+		.filter((f) => existsSync(f));
+	return { dir, name: info[dir]?.name ?? dir, files };
+}
 
 /** Chrome's Bookmarks JSON, flattened: folder path → tags, WebKit time → ISO. */
 function readChromeBookmarks(file) {
@@ -387,13 +422,27 @@ function readChromeBookmarks(file) {
 	return out;
 }
 
-async function importBookmarks(file = CHROME_BOOKMARKS) {
-	if (!existsSync(file))
-		die(
-			`no bookmarks file at ${file}. Pass the path (another Chrome profile?).`,
-		);
-	const links = readChromeBookmarks(file);
+async function importBookmarks(args) {
+	const profileName = flag(args, "--profile");
+	let files;
+	let from;
+	if (args[0]) {
+		if (!existsSync(args[0])) die(`no bookmarks file at ${args[0]}`);
+		files = [args[0]];
+		from = args[0];
+	} else {
+		const p = chromeProfile(profileName);
+		if (!p.files.length)
+			die(`Chrome profile "${p.name}" has no bookmarks file`);
+		files = p.files;
+		from = `Chrome profile "${p.name}" (${p.dir})`;
+	}
+	const seen = new Set();
+	const links = files
+		.flatMap((f) => readChromeBookmarks(f))
+		.filter((l) => !seen.has(l.url) && seen.add(l.url));
 	if (!links.length) die("no web bookmarks found");
+	console.log(`reading ${links.length} bookmarks from ${from}`);
 	const { data } = await apiJson("/api/links/import", {
 		method: "POST",
 		json: { links },
@@ -438,14 +487,14 @@ switch (cmd) {
 		await findLinks(args);
 		break;
 	case "import-bookmarks":
-		await importBookmarks(args[0]);
+		await importBookmarks(args);
 		break;
 	case "open":
 		spawnSync("open", [`${BASE}/drop`]);
 		break;
 	default:
 		console.log(
-			"usage: tools push [file...] | push -t text | pull [id] | ls [n] | open | login\n       tools save <url> [-n note] [-t tags] | find <words> | import-bookmarks [file]",
+			"usage: tools push [file...] | push -t text | pull [id] | ls [n] | open | login\n       tools save <url> [-n note] [-t tags] | find <words> | import-bookmarks [--profile name] [file]",
 		);
 		process.exit(cmd === "help" ? 0 : 1);
 }
