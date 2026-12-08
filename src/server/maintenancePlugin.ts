@@ -1,5 +1,5 @@
 /**
- * Nitro plugin: drop maintenance (expiry, abandoned uploads) shortly
+ * Nitro plugin: a boot log line, then drop maintenance (expiry, abandoned uploads) shortly
  * after start and then every 30 minutes, in-process like Kudi's notifier.
  */
 
@@ -10,6 +10,10 @@ import { createLogger } from "./log.ts";
 const log = createLogger("maintenance");
 
 export default definePlugin(() => {
+	// One line per boot: shows each deploy in Chatterbox, and proves logging works.
+	log.info("SERVER_STARTED", {
+		version: (process.env.TOOLS_VERSION ?? "dev").slice(0, 7),
+	});
 	const tick = () => {
 		try {
 			runMaintenance();
