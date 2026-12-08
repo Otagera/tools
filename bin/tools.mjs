@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env -S node --use-system-ca
 /**
  * tools: Drop from the Mac terminal. Node builtins only, so it runs from
  * the repo with no install:
@@ -14,6 +14,10 @@
  *   tools pull <id>             a specific item
  *   tools ls [n]                recent items
  *   tools open                  open Drop in the browser
+ *
+ * --use-system-ca (in the shebang): trust the macOS keychain's certificates,
+ * so it works behind a TLS-inspecting network (e.g. a work proxy) the way
+ * curl and browsers do.
  *
  * Config: TOOLS_URL (default https://tools.otagera.xyz) and TOOLS_TOKEN, or
  * the token kept in the macOS keychain by `tools login` (service tools.token).
@@ -229,6 +233,15 @@ async function login() {
 }
 
 const [cmd = "help", ...args] = process.argv.slice(2);
+
+// A network failure should say so, not dump a stack trace.
+process.on("uncaughtException", (e) => {
+	if (e instanceof TypeError && e.message === "fetch failed") {
+		const code = e.cause?.code ?? e.cause?.message ?? "unknown error";
+		die(`couldn't reach ${BASE} (${code})`);
+	}
+	throw e;
+});
 
 switch (cmd) {
 	case "push": {
