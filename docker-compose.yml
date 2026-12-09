@@ -22,6 +22,9 @@ services:
       - CHATTERBOX_API_URL=${CHATTERBOX_API_URL:-https://chatterbox.otagera.xyz}
       - CHATTERBOX_APP_NAME=${CHATTERBOX_APP_NAME}
       - CHATTERBOX_API_SECRET=${CHATTERBOX_API_SECRET}
+      # Browser error capture: the app's browser key (chbxpk_...) from
+      # Chatterbox > Issues > Browser setup. Unset leaves it off.
+      - CHATTERBOX_BROWSER_KEY=${CHATTERBOX_BROWSER_KEY:-}
       # Passkey sign-in. The setup code only registers the first passkey (or
       # one after `cli passkeys reset`). Required: without it, anything you
       # drop is open to the internet.

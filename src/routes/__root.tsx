@@ -55,6 +55,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 			<head>
 				{/* biome-ignore lint/security/noDangerouslySetInnerHtml: static pre-paint theme script */}
 				<script dangerouslySetInnerHTML={{ __html: themeInit }} />
+				{/* Browser error capture; an empty script when not configured. */}
+				<script src="/chatterbox.js" />
 				<HeadContent />
 			</head>
 			<body>

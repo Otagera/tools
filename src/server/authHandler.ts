@@ -27,6 +27,7 @@ import {
 const OPEN_PREFIXES = ["/auth/", "/assets/"];
 const OPEN_PATHS = new Set([
 	"/login",
+	"/chatterbox.js",
 	"/favicon.ico",
 	"/favicon.svg",
 	"/robots.txt",

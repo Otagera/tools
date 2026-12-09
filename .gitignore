@@ -18,3 +18,4 @@ dist
 # Databases and backups
 *.db
 *.db-*
+.sourcemaps

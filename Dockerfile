@@ -24,6 +24,9 @@ WORKDIR /app
 
 COPY --from=build /app/.output ./.output
 COPY --from=build /app/src/server ./src/server
+# Source maps for the browser code, uploaded to Chatterbox at boot and
+# never served (see chatterbox.vite.ts).
+COPY --from=build /app/.sourcemaps ./.sourcemaps
 COPY --from=build /app/package.json ./package.json
 
 ENV NODE_ENV=production \
@@ -35,4 +38,6 @@ ENV NODE_ENV=production \
 VOLUME /data
 EXPOSE 3000
 ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["node", ".output/server/index.mjs"]
+# --enable-source-maps: stack traces name the original .ts files, so
+# Chatterbox groups server errors the same way across deploys.
+CMD ["node", "--enable-source-maps", ".output/server/index.mjs"]

@@ -17,6 +17,19 @@ const URL_BASE = (
 const APP_NAME = process.env.CHATTERBOX_APP_NAME?.trim();
 const SECRET = process.env.CHATTERBOX_API_SECRET?.trim();
 const enabled = Boolean(APP_NAME && SECRET);
+// The commit this image was built from. Sent with every log, so Chatterbox
+// can tell which deploy an error first appeared in.
+const VERSION = process.env.TOOLS_VERSION?.trim();
+const RELEASE = VERSION && VERSION !== "dev" ? VERSION.slice(0, 7) : undefined;
+
+/** For chatterbox.ts: where and as whom to send, and this build's release. */
+export const chatterbox = {
+	url: URL_BASE,
+	appName: APP_NAME,
+	secret: SECRET,
+	release: RELEASE,
+	enabled,
+};
 
 const FLUSH_MS = 5000;
 const MAX_BATCH = 50;
@@ -45,11 +58,18 @@ interface ChatterboxLog {
 	context?: string;
 	data?: Record<string, unknown>;
 	error?: { type?: string; message?: string; stack?: string };
+	release?: string;
 }
 
 const queue: ChatterboxLog[] = [];
 let timer: ReturnType<typeof setInterval> | undefined;
 let sending: Promise<void> | undefined;
+
+// Errors already logged at error level, so the safety nets
+// (chatterboxPlugin.ts, start.ts) don't log the same throw twice.
+const logged = new WeakSet<object>();
+export const wasLogged = (error: unknown): boolean =>
+	typeof error === "object" && error !== null && logged.has(error);
 
 function errorFields(error: unknown): ChatterboxLog["error"] {
 	if (error instanceof Error)
@@ -137,6 +157,8 @@ export function createLogger(context: string): Logger {
 				...(error ? [error instanceof Error ? error.message : error] : []),
 			);
 		}
+		if (level === "error" && typeof error === "object" && error !== null)
+			logged.add(error);
 		enqueue({
 			level,
 			name: "tools",
@@ -145,6 +167,7 @@ export function createLogger(context: string): Logger {
 			context,
 			data,
 			error: errorFields(error),
+			release: RELEASE,
 		});
 	};
 	return {

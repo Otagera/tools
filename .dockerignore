@@ -11,3 +11,4 @@ test
 *.sqlite
 .env
 docker-compose.yml
+.sourcemaps
