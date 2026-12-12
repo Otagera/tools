@@ -27,6 +27,7 @@ function SettingsPage() {
 			<Notifications />
 			<ChromeLinks />
 			<CliTokens />
+			<ConnectedApps />
 			<Passkeys />
 			<button
 				type="button"
@@ -319,6 +320,72 @@ function CliTokens() {
 			>
 				New token
 			</button>
+		</Section>
+	);
+}
+
+// ----------------------------------------------------------- connected apps
+
+interface Grant {
+	id: number;
+	name: string;
+	device: string;
+	createdAt: string;
+	lastUsedAt: string | null;
+}
+
+function ConnectedApps() {
+	const [grants, setGrants] = useState<Grant[]>([]);
+	// Read after hydration: the server render doesn't know the origin.
+	const [origin, setOrigin] = useState("");
+	useEffect(() => setOrigin(location.origin), []);
+
+	const load = useCallback(() => {
+		api<Grant[]>("/api/oauth/grants")
+			.then(setGrants)
+			.catch(() => {});
+	}, []);
+	useEffect(load, [load]);
+
+	return (
+		<Section title="Connected apps">
+			<p className="text-[14px] muted">
+				Apps like Claude can search your links and use Drop. Add{" "}
+				<code className="tnum break-all">{`${origin}/mcp`}</code> as a custom
+				connector; you'll be asked to allow it here.
+			</p>
+			{grants.length > 0 ? (
+				<ul className="space-y-1 text-[14px]">
+					{grants.map((g) => (
+						<li key={g.id} className="flex items-center gap-2">
+							<span className="flex-1">
+								{g.name}{" "}
+								<span className="faint">since {g.createdAt.slice(0, 10)}</span>
+							</span>
+							<span className="text-[12px] faint">
+								{g.lastUsedAt
+									? `used ${g.lastUsedAt.slice(0, 10)}`
+									: "never used"}
+							</span>
+							<button
+								type="button"
+								className="underline text-[13px]"
+								onClick={async () => {
+									if (!confirm(`Disconnect ${g.name}?`)) return;
+									await api(`/api/oauth/grants/${g.id}`, {
+										method: "DELETE",
+									});
+									load();
+								}}
+							>
+								Disconnect
+							</button>
+						</li>
+					))}
+				</ul>
+			) : (
+				<p className="text-[13px] faint">None yet.</p>
+			)}
 		</Section>
 	);
 }

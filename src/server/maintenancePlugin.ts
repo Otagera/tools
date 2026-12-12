@@ -7,6 +7,7 @@ import { definePlugin } from "nitro";
 import { runMaintenance } from "./drop/files.ts";
 import { resumePendingFetches } from "./links/store.ts";
 import { createLogger } from "./log.ts";
+import { pruneOAuth } from "./oauth/store.ts";
 
 const log = createLogger("maintenance");
 
@@ -18,6 +19,7 @@ export default definePlugin(() => {
 	const tick = () => {
 		try {
 			runMaintenance();
+			pruneOAuth();
 		} catch (e) {
 			log.error("MAINTENANCE_FAILED", undefined, e);
 		}

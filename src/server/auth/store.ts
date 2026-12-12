@@ -10,6 +10,7 @@
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { deleteSetting, getDb, getSetting, setSetting } from "../db/index.ts";
+import { oauthTokenDevice } from "../oauth/store.ts";
 
 export const SESSION_COOKIE = "tools_session";
 export const SESSION_DAYS = 30;
@@ -20,6 +21,18 @@ export function setupCode(): string | undefined {
 		(process.env.TOOLS_SETUP_CODE ?? process.env.TOOLS_AUTH_PASSWORD)?.trim() ||
 		undefined
 	);
+}
+
+/** This app's origin: TOOLS_ORIGIN when set (production), else the request's own. */
+export function publicOrigin(req: Request): string {
+	const configured = process.env.TOOLS_ORIGIN?.trim().replace(/\/$/, "");
+	if (configured) return new URL(configured).origin;
+	const url = new URL(req.url);
+	const proto =
+		req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
+	const host =
+		req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? url.host;
+	return `${proto}://${host}`;
 }
 
 export function authEnabled(): boolean {
@@ -332,11 +345,14 @@ export function deviceFromUA(ua: string | null): string {
 }
 
 /**
- * Who is calling: the CLI token's device, or the browser's from its user
- * agent. Callers have already passed the sign-in gate.
+ * Who is calling: the CLI token's or OAuth app's device, or the browser's
+ * from its user agent. Callers have already passed the sign-in gate.
  */
 export function callerDevice(req: Request): string {
+	const token = bearer(req);
 	return (
-		apiTokenDevice(bearer(req)) ?? deviceFromUA(req.headers.get("user-agent"))
+		apiTokenDevice(token) ??
+		oauthTokenDevice(token) ??
+		deviceFromUA(req.headers.get("user-agent"))
 	);
 }

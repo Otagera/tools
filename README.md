@@ -80,18 +80,29 @@ network.
 ## MCP (Claude)
 
 `/mcp` exposes Links and Drop to Claude or any MCP client (Streamable HTTP,
-stateless). Make a token in *Settings → Mac command line* with the device
-name `Claude`, then:
+stateless).
 
-    claude mcp add --transport http tools https://tools.otagera.xyz/mcp \
-      --header "Authorization: Bearer tl_..."
+- **Claude apps (desktop, web, phone):** add `https://tools.otagera.xyz/mcp`
+  as a custom connector. The app registers itself, opens a consent page
+  (sign in with your passkey if needed), and you press *Allow*. Connected
+  apps are listed in *Settings → Connected apps*, where you can disconnect
+  them.
+- **Claude Code:** the same URL works (it signs in the same way), or skip
+  OAuth with a CLI token:
+
+      claude mcp add -s user --transport http tools https://tools.otagera.xyz/mcp \
+        --header "Authorization: Bearer tl_..."
 
 Tools: `links_search`, `links_get` (with the saved page text, 25k characters
 at a time), `links_save`, `drop_list`, `drop_get` (images up to 3 MB and
 small text files come back inline), `drop_send_text` (notifies the phone).
 Nothing deletes or pins, and files aren't uploaded this way: use
-`tools push`. A bearer token is all it takes, so claude.ai and the phone
-app (which want OAuth) can't add it yet.
+`tools push`.
+
+OAuth details: dynamic client registration (public clients only), PKCE
+S256 required, access tokens last an hour and open `/mcp` only, refresh
+tokens rotate and last 60 days from last use. Clients that register but are
+never approved are forgotten after a day.
 
 ## Develop
 

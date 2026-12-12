@@ -141,4 +141,43 @@ export const migrations: Array<{
 		END;
 		`,
 	},
+	{
+		name: "003_oauth",
+		sql: `
+		-- OAuth for MCP clients (the Claude apps). Clients register themselves
+		-- (RFC 7591); a signed-in browser approves each one. Only hashes of
+		-- codes and tokens are stored.
+		CREATE TABLE oauth_client (
+			id            TEXT PRIMARY KEY,
+			name          TEXT NOT NULL,
+			redirect_uris TEXT NOT NULL,      -- JSON array
+			created_at    TEXT NOT NULL
+		);
+
+		CREATE TABLE oauth_code (
+			code_hash      TEXT PRIMARY KEY,
+			client_id      TEXT NOT NULL REFERENCES oauth_client (id) ON DELETE CASCADE,
+			redirect_uri   TEXT NOT NULL,
+			code_challenge TEXT NOT NULL,
+			expires_at     TEXT NOT NULL
+		);
+
+		-- One row per approval. Refreshing rotates both tokens; the previous
+		-- refresh token stays good for a short grace, for racing refreshes.
+		CREATE TABLE oauth_grant (
+			id                 INTEGER PRIMARY KEY,
+			client_id          TEXT NOT NULL REFERENCES oauth_client (id) ON DELETE CASCADE,
+			device             TEXT NOT NULL,
+			access_hash        TEXT NOT NULL UNIQUE,
+			access_expires_at  TEXT NOT NULL,
+			refresh_hash       TEXT NOT NULL UNIQUE,
+			prev_refresh_hash  TEXT,
+			rotated_at         TEXT,
+			refresh_expires_at TEXT NOT NULL,
+			created_at         TEXT NOT NULL,
+			last_used_at       TEXT
+		);
+		CREATE INDEX oauth_grant_prev ON oauth_grant (prev_refresh_hash);
+		`,
+	},
 ];

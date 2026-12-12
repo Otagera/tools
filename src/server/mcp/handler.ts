@@ -13,16 +13,17 @@
 
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { defineEventHandler } from "h3";
-import { callerDevice } from "../auth/store.ts";
+import { callerDevice, publicOrigin } from "../auth/store.ts";
 import { createLogger } from "../log.ts";
 import { createMcpServer } from "./tools.ts";
 
 const log = createLogger("mcp");
 
 export async function handleMcp(req: Request): Promise<Response> {
-	const origin =
-		process.env.TOOLS_PUBLIC_URL?.replace(/\/$/, "") ?? new URL(req.url).origin;
-	const server = createMcpServer({ device: callerDevice(req), origin });
+	const server = createMcpServer({
+		device: callerDevice(req),
+		origin: publicOrigin(req),
+	});
 	const transport = new WebStandardStreamableHTTPServerTransport({
 		sessionIdGenerator: undefined,
 		enableJsonResponse: true,

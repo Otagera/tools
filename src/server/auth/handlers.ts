@@ -41,6 +41,7 @@ import {
 	linkCodeValid,
 	listPasskeys,
 	markPasskeyUsed,
+	publicOrigin,
 	readCookie,
 	removePasskey,
 	SESSION_COOKIE,
@@ -81,22 +82,12 @@ function relyingParty(req: Request): {
 	rpID: string;
 	secure: boolean;
 } {
-	const configured = process.env.TOOLS_ORIGIN?.trim().replace(/\/$/, "");
-	if (configured) {
-		const u = new URL(configured);
-		return {
-			origin: u.origin,
-			rpID: u.hostname,
-			secure: u.protocol === "https:",
-		};
-	}
-	const url = new URL(req.url);
-	const proto =
-		req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
-	const host =
-		req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? url.host;
-	const origin = `${proto}://${host}`;
-	return { origin, rpID: new URL(origin).hostname, secure: proto === "https" };
+	const u = new URL(publicOrigin(req));
+	return {
+		origin: u.origin,
+		rpID: u.hostname,
+		secure: u.protocol === "https:",
+	};
 }
 
 interface PendingChallenge {

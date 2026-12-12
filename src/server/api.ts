@@ -17,6 +17,7 @@
  *   GET    /api/events                      Server-Sent Events: added/updated/removed
  *   GET    /api/push/key | POST /api/push/subscribe | /unsubscribe | /test
  *   GET    /api/tokens | POST /api/tokens {name, device} | DELETE /api/tokens/:id   (browser only)
+ *   GET    /api/oauth/grants | DELETE /api/oauth/grants/:id    apps connected over OAuth (browser only)
  *   GET    /api/links?q=&tag=&site=&limit=&offset=    search (newest first without q)
  *   POST   /api/links            {url, title?, note?, tags?}  -> {link, existed}
  *   POST   /api/links/import     {links: [{url, title?, tags?, addedAt?}]}
@@ -65,6 +66,7 @@ import {
 	updateLink,
 } from "./links/store.ts";
 import { createLogger } from "./log.ts";
+import { listGrants, revokeGrant } from "./oauth/store.ts";
 import {
 	removeSubscription,
 	saveSubscription,
@@ -277,6 +279,18 @@ async function route(req: Request): Promise<Response> {
 		}
 		if (parts[1] && m === "DELETE") {
 			revokeApiToken(Number(parts[1]));
+			return json({ ok: true });
+		}
+	}
+
+	// ---- apps connected over OAuth (MCP): browser only, like tokens.
+	if (parts[0] === "oauth" && parts[1] === "grants") {
+		if (bearer(req))
+			return json({ error: "Manage connected apps from the browser." }, 403);
+		if (!parts[2] && m === "GET") return json(listGrants());
+		if (parts[2] && m === "DELETE") {
+			revokeGrant(Number(parts[2]));
+			log.info("OAUTH_GRANT_REVOKED");
 			return json({ ok: true });
 		}
 	}

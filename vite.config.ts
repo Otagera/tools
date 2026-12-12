@@ -34,6 +34,11 @@ export default defineConfig({
 				},
 				{ route: "/api/**", handler: here("./src/server/api.ts") },
 				{ route: "/mcp", handler: here("./src/server/mcp/handler.ts") },
+				{ route: "/oauth/**", handler: here("./src/server/oauth/handler.ts") },
+				{
+					route: "/.well-known/**",
+					handler: here("./src/server/oauth/handler.ts"),
+				},
 				{ route: "/share", handler: here("./src/server/shareHandler.ts") },
 				{
 					route: "/chatterbox.js",

@@ -7,7 +7,10 @@
  * always reachable.
  *
  * The CLI sends `Authorization: Bearer tl_...` instead, accepted on /api/
- * and /mcp only (never for pages or the passkey endpoints).
+ * and /mcp only (never for pages or the passkey endpoints). MCP clients
+ * signed in through OAuth send `Bearer to_...`, accepted on /mcp only; a
+ * 401 there points them at the OAuth metadata. The OAuth endpoints other
+ * than the consent page are open (see oauth/handler.ts).
  *
  * Env-gated like comics: with no TOOLS_SETUP_CODE the app is open, which is
  * what a local `npm run dev` wants. Anything reachable from the internet
@@ -19,12 +22,14 @@ import {
 	apiTokenDevice,
 	authEnabled,
 	bearer,
+	publicOrigin,
 	readCookie,
 	SESSION_COOKIE,
 	validSession,
 } from "./auth/store.ts";
+import { mcpChallenge, oauthTokenDevice } from "./oauth/store.ts";
 
-const OPEN_PREFIXES = ["/auth/", "/assets/"];
+const OPEN_PREFIXES = ["/auth/", "/assets/", "/.well-known/"];
 const OPEN_PATHS = new Set([
 	"/login",
 	"/chatterbox.js",
@@ -35,6 +40,9 @@ const OPEN_PATHS = new Set([
 	"/sw.js",
 	"/icon-192.png",
 	"/icon-512.png",
+	"/oauth/register",
+	"/oauth/token",
+	"/oauth/revoke",
 ]);
 // Vite's dev server serves modules from these; they never exist in production.
 const DEV_PREFIXES = ["/@", "/src/", "/node_modules/", "/__"];
@@ -54,11 +62,19 @@ export default defineEventHandler((event) => {
 		return;
 	if (validSession(readCookie(req.headers.get("cookie"), SESSION_COOKIE)))
 		return;
-	if (
-		(path.startsWith("/api/") || path === "/mcp") &&
-		apiTokenDevice(bearer(req))
-	)
-		return;
+	if (path.startsWith("/api/") && apiTokenDevice(bearer(req))) return;
+	if (path === "/mcp") {
+		const token = bearer(req);
+		if (apiTokenDevice(token) || oauthTokenDevice(token)) return;
+		return new Response(JSON.stringify({ error: "Sign in required" }), {
+			status: 401,
+			headers: {
+				"Content-Type": "application/json",
+				"Cache-Control": "no-store",
+				"WWW-Authenticate": mcpChallenge(publicOrigin(req)),
+			},
+		});
+	}
 
 	const wantsPage =
 		req.method === "GET" &&
