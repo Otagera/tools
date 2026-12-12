@@ -185,9 +185,13 @@ button.primary{background:var(--accent);color:var(--on-accent);border-color:var(
 				"Content-Type": "text/html; charset=utf-8",
 				"Cache-Control": "no-store",
 				"X-Frame-Options": "DENY",
+				// No form-action: Chrome applies it to the redirect after Allow,
+				// which goes to the app (its redirect_uri, already checked).
 				"Content-Security-Policy":
-					"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
-				"Referrer-Policy": "no-referrer",
+					"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+				// Not no-referrer: under that, browsers send `Origin: null` on
+				// the Allow post, and the check below can't tell it's ours.
+				"Referrer-Policy": "same-origin",
 			},
 		},
 	);
@@ -219,6 +223,17 @@ function consentPage(r: AuthRequest, query: URLSearchParams): Response {
 </div></form>`);
 }
 
+/**
+ * Whether the Allow post came from another site. Origin when the browser
+ * gives a real one; when it says "null" (privacy settings), Sec-Fetch-Site.
+ */
+export function crossSite(req: Request, origin: string): boolean {
+	const from = req.headers.get("origin");
+	if (from && from !== "null") return from !== origin;
+	const site = req.headers.get("sec-fetch-site");
+	return site !== null && site !== "same-origin" && site !== "none";
+}
+
 function redirect(to: string): Response {
 	return new Response(null, {
 		status: 302,
@@ -239,8 +254,7 @@ async function authorize(req: Request, origin: string): Promise<Response> {
 
 	// The session cookie is SameSite=Lax, so a cross-site form can't carry
 	// it here anyway; this makes it explicit.
-	const from = req.headers.get("origin");
-	if (from && from !== origin)
+	if (crossSite(req, origin))
 		return page(
 			"<h1>Can't connect</h1><p>That request came from another site.</p>",
 			403,

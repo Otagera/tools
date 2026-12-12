@@ -241,6 +241,27 @@ test("deny, and cross-site posts, don't produce a code", async () => {
 	});
 	assert.equal(cross.status, 403);
 
+	// Browsers may say Origin: null for our own form; Sec-Fetch-Site decides.
+	const nullSame = await hit("/oauth/authorize", {
+		...f,
+		headers: { ...f.headers, Origin: "null", "Sec-Fetch-Site": "same-origin" },
+		signedIn: true,
+	});
+	assert.equal(nullSame.status, 302);
+	assert.match(nullSame.headers.get("location") ?? "", /code=/);
+	const nullCross = await hit("/oauth/authorize", {
+		...f,
+		headers: { ...f.headers, Origin: "null", "Sec-Fetch-Site": "cross-site" },
+		signedIn: true,
+	});
+	assert.equal(nullCross.status, 403);
+	const sameOrigin = await hit("/oauth/authorize", {
+		...f,
+		headers: { ...f.headers, Origin: O },
+		signedIn: true,
+	});
+	assert.equal(sameOrigin.status, 302);
+
 	const signedOut = await hit(
 		"/oauth/authorize",
 		form({ ...q, decision: "allow" }),
