@@ -77,6 +77,22 @@ fetches public addresses: every hop, redirects included, is checked against
 private and link-local ranges, so a saved URL can't reach lumina-1's own
 network.
 
+## MCP (Claude)
+
+`/mcp` exposes Links and Drop to Claude or any MCP client (Streamable HTTP,
+stateless). Make a token in *Settings → Mac command line* with the device
+name `Claude`, then:
+
+    claude mcp add --transport http tools https://tools.otagera.xyz/mcp \
+      --header "Authorization: Bearer tl_..."
+
+Tools: `links_search`, `links_get` (with the saved page text, 25k characters
+at a time), `links_save`, `drop_list`, `drop_get` (images up to 3 MB and
+small text files come back inline), `drop_send_text` (notifies the phone).
+Nothing deletes or pins, and files aren't uploaded this way: use
+`tools push`. A bearer token is all it takes, so claude.ai and the phone
+app (which want OAuth) can't add it yet.
+
 ## Develop
 
 ```sh

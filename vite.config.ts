@@ -33,6 +33,7 @@ export default defineConfig({
 					handler: here("./src/server/authHandler.ts"),
 				},
 				{ route: "/api/**", handler: here("./src/server/api.ts") },
+				{ route: "/mcp", handler: here("./src/server/mcp/handler.ts") },
 				{ route: "/share", handler: here("./src/server/shareHandler.ts") },
 				{
 					route: "/chatterbox.js",

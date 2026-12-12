@@ -105,6 +105,14 @@ export function getLink(id: string): Link | null {
 	return r ? toLink(r) : null;
 }
 
+/** The page's saved readable text (null until fetched, or if the fetch failed). */
+export function getLinkContent(id: string): string | null {
+	const r = getDb().prepare("SELECT content FROM link WHERE id = ?").get(id) as
+		| { content: string | null }
+		| undefined;
+	return r?.content ?? null;
+}
+
 export function getLinkByUrl(url: string): Link | null {
 	const n = normalizeUrl(url);
 	if (!n) return null;

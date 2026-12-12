@@ -7,7 +7,7 @@
  * always reachable.
  *
  * The CLI sends `Authorization: Bearer tl_...` instead, accepted on /api/
- * only (never for pages or the passkey endpoints).
+ * and /mcp only (never for pages or the passkey endpoints).
  *
  * Env-gated like comics: with no TOOLS_SETUP_CODE the app is open, which is
  * what a local `npm run dev` wants. Anything reachable from the internet
@@ -54,7 +54,11 @@ export default defineEventHandler((event) => {
 		return;
 	if (validSession(readCookie(req.headers.get("cookie"), SESSION_COOKIE)))
 		return;
-	if (path.startsWith("/api/") && apiTokenDevice(bearer(req))) return;
+	if (
+		(path.startsWith("/api/") || path === "/mcp") &&
+		apiTokenDevice(bearer(req))
+	)
+		return;
 
 	const wantsPage =
 		req.method === "GET" &&

@@ -17,6 +17,7 @@ import {
 	createWriteStream,
 	mkdirSync,
 	readdirSync,
+	readFileSync,
 	renameSync,
 	rmSync,
 	statSync,
@@ -249,6 +250,14 @@ const INLINE_SAFE =
 function disposition(name: string, inline: boolean): string {
 	const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, "_");
 	return `${inline ? "inline" : "attachment"}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+}
+
+/** A stored file's bytes, for callers that cannot take a Response (MCP). */
+export function readFileBytes(id: string): { file: StoredFile; bytes: Buffer } {
+	const f = getFile(id);
+	if (!f?.localPath) throw new DropError("That file has expired.", 410);
+	touch(id);
+	return { file: f, bytes: readFileSync(localFile(f.localPath)) };
 }
 
 export function serveFile(
