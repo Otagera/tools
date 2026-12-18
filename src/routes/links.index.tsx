@@ -312,20 +312,33 @@ function LinkCard({
 	const [tags, setTags] = useState(link.tags.join(", "));
 	const [iconOk, setIconOk] = useState(true);
 	const [copied, setCopied] = useState(false);
+	const [error, setError] = useState<string | null>(null);
 
 	async function save() {
-		const next = await api<Link>(`/api/links/${link.id}`, {
-			method: "PATCH",
-			json: { title, note, tags },
-		});
-		onChanged(next);
-		setEditing(false);
+		setError(null);
+		try {
+			const next = await api<Link>(`/api/links/${link.id}`, {
+				method: "PATCH",
+				json: { title, note, tags },
+				// Sets every field, so sending it twice does no harm.
+				retry: true,
+			});
+			onChanged(next);
+			setEditing(false);
+		} catch (e) {
+			setError((e as Error).message);
+		}
 	}
 
 	async function remove() {
 		if (!confirm(`Delete “${link.title ?? link.url}”?`)) return;
-		await api(`/api/links/${link.id}`, { method: "DELETE" });
-		onChanged(null);
+		setError(null);
+		try {
+			await api(`/api/links/${link.id}`, { method: "DELETE" });
+			onChanged(null);
+		} catch (e) {
+			setError((e as Error).message);
+		}
 	}
 
 	return (
@@ -498,6 +511,14 @@ function LinkCard({
 						Delete
 					</button>
 				</div>
+			)}
+			{error && (
+				<p
+					className="mt-2 text-[13px]"
+					style={{ color: "var(--drawably-error)" }}
+				>
+					{error}
+				</p>
 			)}
 		</article>
 	);
