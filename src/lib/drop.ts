@@ -20,24 +20,74 @@ export interface DropItem {
 	local: boolean;
 }
 
+/**
+ * Statuses the proxy answers with while the app is down or restarting: a
+ * deploy swaps the container, and for a few seconds Traefik has nothing
+ * behind it. Worth retrying, briefly.
+ */
+const UNAVAILABLE = new Set([502, 503, 504]);
+/** Waits between attempts: about 11.5 s in all, enough to cover a deploy. */
+export const RETRY_DELAYS_MS = [500, 1000, 2000, 4000, 4000];
+const IDEMPOTENT = new Set(["GET", "HEAD", "OPTIONS", "PUT", "DELETE"]);
+
+/** A request that failed: `status` is the HTTP status. */
+export class ApiError extends Error {
+	readonly status: number;
+	constructor(message: string, status: number) {
+		super(message);
+		this.name = "ApiError";
+		this.status = status;
+	}
+}
+
 export async function api<T>(
 	path: string,
-	init: RequestInit & { json?: unknown } = {},
+	init: RequestInit & {
+		json?: unknown;
+		/**
+		 * Retry 502/503/504. On by default for idempotent methods only: a POST
+		 * that got a 502 may still have been carried out, so sending it again
+		 * could do it twice. Pass true for a POST or PATCH that is safe to repeat.
+		 */
+		retry?: boolean;
+		/** For tests. */
+		retryDelays?: number[];
+	} = {},
 ): Promise<T> {
-	const { json, ...rest } = init;
-	const res = await fetch(path, {
-		...rest,
-		headers: json
-			? { "Content-Type": "application/json", ...rest.headers }
-			: rest.headers,
-		body: json !== undefined ? JSON.stringify(json) : rest.body,
-	});
+	const { json, retry, retryDelays = RETRY_DELAYS_MS, ...rest } = init;
+	const method = (rest.method ?? "GET").toUpperCase();
+	const delays = (retry ?? IDEMPOTENT.has(method)) ? retryDelays : [];
+	let res: Response;
+	for (let attempt = 0; ; attempt++) {
+		res = await fetch(path, {
+			...rest,
+			headers: json
+				? { "Content-Type": "application/json", ...rest.headers }
+				: rest.headers,
+			body: json !== undefined ? JSON.stringify(json) : rest.body,
+		});
+		if (!UNAVAILABLE.has(res.status) || attempt >= delays.length) break;
+		if (rest.signal?.aborted) break;
+		// Jitter, so a page's parallel requests don't retry in lockstep.
+		const wait = delays[attempt] * (0.8 + Math.random() * 0.4);
+		await new Promise((r) => setTimeout(r, wait));
+	}
+	if (UNAVAILABLE.has(res.status)) {
+		throw new ApiError(
+			`Tools isn't responding right now (${res.status}); it may be restarting. Try again in a moment.`,
+			res.status,
+		);
+	}
 	if (res.status === 401) {
 		window.location.href = `/login?next=${encodeURIComponent(location.pathname)}`;
 		throw new Error("Sign in required");
 	}
 	const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-	if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);
+	if (!res.ok)
+		throw new ApiError(
+			data.error ?? `Request failed (${res.status})`,
+			res.status,
+		);
 	return data;
 }
 
