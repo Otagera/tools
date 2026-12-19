@@ -74,6 +74,7 @@ const NAV = [
 	{ to: "/drop", label: "Drop", icon: "drop" },
 	{ to: "/links", label: "Links", icon: "links" },
 	{ to: "/kept", label: "Kept", icon: "kept" },
+	{ to: "/albums", label: "Albums", icon: "albums" },
 	{ to: "/settings", label: "Settings", icon: "settings" },
 ] as const;
 
@@ -126,7 +127,8 @@ function Layout() {
 				<Outlet />
 			</main>
 			<nav className="tabbar" aria-label="Main">
-				{NAV.map((n) => (
+				{/* Five fit the phone's tab bar; Albums is on Home there. */}
+				{NAV.filter((n) => n.to !== "/albums").map((n) => (
 					<Link
 						key={n.to}
 						to={n.to}

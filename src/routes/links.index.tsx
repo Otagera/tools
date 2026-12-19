@@ -1,7 +1,11 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon, KindIcon } from "../components/icons.tsx";
-import { CollectionsField, KeepPanel } from "../components/KeepPanel.tsx";
+import {
+	CollectionsField,
+	DoneRow,
+	KeepPanel,
+} from "../components/KeepPanel.tsx";
 import { useFacets } from "../components/LinksFilters.tsx";
 import { TagInput } from "../components/TagInput.tsx";
 import { api } from "../lib/drop.ts";
@@ -618,6 +622,7 @@ function LinkDetail({
 }) {
 	const [editing, setEditing] = useState(false);
 	const [title, setTitle] = useState(link.title ?? "");
+	const [artist, setArtist] = useState(link.artist ?? "");
 	const [note, setNote] = useState(link.note ?? "");
 	const [tags, setTags] = useState(link.tags.join(", "));
 	const [flash, setFlash] = useState<string | null>(null);
@@ -632,7 +637,7 @@ function LinkDetail({
 	async function save() {
 		const next = await api<Link>(`/api/links/${link.id}`, {
 			method: "PATCH",
-			json: { title, note, tags },
+			json: { title, note, tags, ...(kind === "music" ? { artist } : {}) },
 		});
 		onChanged(next);
 		setEditing(false);
@@ -712,6 +717,15 @@ function LinkDetail({
 						value={title}
 						onChange={(e) => setTitle(e.target.value)}
 					/>
+					{kind === "music" && (
+						<input
+							className="field h-11 px-3 text-[15px]"
+							aria-label="Artist"
+							placeholder="Artist"
+							value={artist}
+							onChange={(e) => setArtist(e.target.value)}
+						/>
+					)}
 					<textarea
 						className="field min-h-[80px] px-3 py-2 text-[15px]"
 						aria-label="Note"
@@ -742,9 +756,14 @@ function LinkDetail({
 					</div>
 				</div>
 			) : (
-				<h1 className="serif m-0 text-[30px] leading-[1.12] font-bold min-[60rem]:text-[34px]">
-					{link.title ?? link.url}
-				</h1>
+				<div>
+					<h1 className="serif m-0 text-[30px] leading-[1.12] font-bold min-[60rem]:text-[34px]">
+						{link.title ?? link.url}
+					</h1>
+					{link.artist && (
+						<p className="mt-1 mb-0 text-[16px] muted">{link.artist}</p>
+					)}
+				</div>
 			)}
 
 			<div className="grid grid-cols-3 gap-2.5">
@@ -792,6 +811,7 @@ function LinkDetail({
 				{flash}
 			</p>
 
+			{!editing && <DoneRow link={link} onChanged={onChanged} />}
 			{!editing && <KeepPanel link={link} onChanged={onChanged} />}
 
 			{link.note && !editing && (

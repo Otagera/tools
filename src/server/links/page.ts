@@ -368,6 +368,42 @@ const ENTITIES: Record<string, string> = {
 	trade: "™",
 };
 
+/**
+ * An album's artist from what its page says, for the music sites that say it
+ * in a fixed way. Null when it can't tell; it can be typed in.
+ */
+export function artistOf(
+	url: string,
+	title: string | null | undefined,
+	description: string | null | undefined,
+): string | null {
+	let host = "";
+	try {
+		host = new URL(url).hostname.replace(/^(www|m)\./, "");
+	} catch {
+		return null;
+	}
+	const d = description ?? "";
+	const t = title ?? "";
+	let m: RegExpMatchArray | null = null;
+	// YT Music: "Album • Pink Floyd" (or EP, Single, with a year after).
+	if (host === "music.youtube.com")
+		m = d.match(/^(?:Album|EP|Single|Playlist)\s*•\s*([^•]+)/i);
+	// Spotify: "Artist · album · 2023 · 10 songs", sometimes after
+	// "Listen to X on Spotify.".
+	else if (host === "open.spotify.com")
+		m = d
+			.replace(/^Listen to .*? on Spotify[.·]\s*/i, "")
+			.match(/^([^·]+?)\s*·\s*(?:album|single|ep|compilation)\b/i);
+	// Apple Music: "Album by Artist on Apple Music".
+	else if (host === "music.apple.com")
+		m = t.match(/\bby (.+?)(?: on Apple Music|\s+-\s+Apple Music|$)/);
+	// Bandcamp: "Album | Artist".
+	else if (host.endsWith("bandcamp.com")) m = t.match(/\|\s*(.+)$/);
+	const artist = m?.[1]?.replace(/\s+/g, " ").trim();
+	return artist ? artist.slice(0, 200) : null;
+}
+
 export function decodeEntities(s: string): string {
 	return s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) => {
 		if (e[0] === "#") {

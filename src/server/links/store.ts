@@ -12,6 +12,7 @@ import { emit, newId } from "../drop/store.ts";
 import { createLogger } from "../log.ts";
 import { type KeepInput, keepLink } from "./kept.ts";
 import {
+	artistOf,
 	fetchImage,
 	fetchPage,
 	KINDS,
@@ -46,6 +47,10 @@ export interface Link {
 	kept: Kept | null;
 	/** Ids of the collections it's in. */
 	collections: string[];
+	/** YYYY-MM-DD: when it was listened to, watched or read. */
+	doneOn: string | null;
+	/** An album's artist. */
+	artist: string | null;
 	/** Search results only: the matching bit of the page, with [ ] around hits. */
 	snippet?: string | null;
 }
@@ -80,11 +85,13 @@ export interface Row {
 	why: string | null;
 	moment: string | null;
 	in_collections: string | null;
+	done_on: string | null;
+	artist: string | null;
 	snippet?: string | null;
 }
 
 export const COLS =
-	"l.id, l.url, l.title, l.description, l.site, l.icon, l.kind, l.image, l.note, l.tags, l.fetch_status, l.fetch_error, l.device, l.created_at, l.updated_at, l.kept_at, l.happened_on, l.why, l.moment, (SELECT group_concat(ci.collection_id) FROM collection_item ci WHERE ci.link_id = l.id) AS in_collections";
+	"l.id, l.url, l.title, l.description, l.site, l.icon, l.kind, l.image, l.note, l.tags, l.fetch_status, l.fetch_error, l.device, l.created_at, l.updated_at, l.kept_at, l.happened_on, l.why, l.moment, l.done_on, l.artist, (SELECT group_concat(ci.collection_id) FROM collection_item ci WHERE ci.link_id = l.id) AS in_collections";
 
 export const toLink = (r: Row): Link => ({
 	id: r.id,
@@ -114,6 +121,8 @@ export const toLink = (r: Row): Link => ({
 			}
 		: null,
 	collections: r.in_collections ? r.in_collections.split(",") : [],
+	doneOn: r.done_on,
+	artist: r.artist,
 	...(r.snippet !== undefined ? { snippet: r.snippet } : {}),
 });
 
@@ -188,6 +197,8 @@ export function searchLinks(opts: {
 	tag?: string;
 	site?: string;
 	kind?: string;
+	/** Only done (newest done first), or only not done yet. */
+	done?: boolean;
 	limit?: number;
 	offset?: number;
 }): { links: Link[]; more: boolean } {
@@ -208,6 +219,8 @@ export function searchLinks(opts: {
 		where.push("l.kind = ?");
 		args.push(opts.kind);
 	}
+	if (opts.done !== undefined)
+		where.push(opts.done ? "l.done_on IS NOT NULL" : "l.done_on IS NULL");
 	let sql: string;
 	if (fts) {
 		// Weights per column: title, description, note, tags, url, content, why, moment.
@@ -221,7 +234,7 @@ export function searchLinks(opts: {
 		args.unshift(fts);
 	} else {
 		sql = `SELECT ${COLS} FROM link l ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
-		       ORDER BY l.created_at DESC, l.id DESC LIMIT ? OFFSET ?`;
+		       ORDER BY ${opts.done ? "l.done_on DESC, " : ""}l.created_at DESC, l.id DESC LIMIT ? OFFSET ?`;
 	}
 	args.push(limit + 1, offset);
 	const rows = getDb()
@@ -275,6 +288,12 @@ export function linkImagePath(id: string): string | null {
 
 function removeImageFile(name: string | null | undefined): void {
 	if (name) rmSync(join(config.linkImagesDir, name), { force: true });
+}
+
+/** The kind when the address alone settles it, else null (wait for the page). */
+function kindFromAddress(url: string): Kind | null {
+	const k = kindOf(url);
+	return k === "site" ? null : k;
 }
 
 export function linkCount(): number {
@@ -347,14 +366,17 @@ function saveLinkOnly(input: {
 	const id = newId();
 	getDb()
 		.prepare(
-			`INSERT INTO link (id, url, title, site, note, tags, device, created_at, updated_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO link (id, url, title, site, kind, note, tags, device, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		)
 		.run(
 			id,
 			url,
 			input.title?.trim().slice(0, 300) || null,
 			siteOf(url),
+			// The big sites are known from the address: an album is on Albums
+			// straight away. Anything else waits for the page.
+			kindFromAddress(url),
 			note,
 			packTags(tags),
 			input.device,
@@ -373,6 +395,7 @@ export function updateLink(
 		title?: string | null;
 		note?: string | null;
 		tags?: string[] | string | null;
+		artist?: string | null;
 	},
 ): Link | null {
 	const cur = getLink(id);
@@ -383,11 +406,29 @@ export function updateLink(
 			: cur.title;
 	const note = patch.note !== undefined ? patch.note?.trim() || null : cur.note;
 	const tags = patch.tags !== undefined ? normalizeTags(patch.tags) : cur.tags;
+	const artist =
+		patch.artist !== undefined
+			? patch.artist?.replace(/\s+/g, " ").trim().slice(0, 200) || null
+			: cur.artist;
 	getDb()
 		.prepare(
-			"UPDATE link SET title = ?, note = ?, tags = ?, updated_at = ? WHERE id = ?",
+			"UPDATE link SET title = ?, note = ?, tags = ?, artist = ?, updated_at = ? WHERE id = ?",
 		)
-		.run(title, note, packTags(tags), new Date().toISOString(), id);
+		.run(title, note, packTags(tags), artist, new Date().toISOString(), id);
+	changed(id);
+	return getLink(id);
+}
+
+/**
+ * Mark it listened to, watched or read on a day (today by default), or not
+ * (null). Apart from keeping: a record of everything, not only what stood out.
+ */
+export function markDone(id: string, day?: string | null): Link | null {
+	if (!getLink(id)) return null;
+	const now = new Date().toISOString();
+	getDb()
+		.prepare("UPDATE link SET done_on = ?, updated_at = ? WHERE id = ?")
+		.run(day === null ? null : day || now.slice(0, 10), now, id);
 	changed(id);
 	return getLink(id);
 }
@@ -478,18 +519,23 @@ export async function fetchLink(id: string): Promise<void> {
 				);
 		} else {
 			const info = parsePage(page.html, page.finalUrl);
+			const kind = kindOf(link.url, info.ogType, page.contentType);
 			getDb()
 				.prepare(
 					`UPDATE link SET fetch_status = 'ok', fetch_error = NULL, kind = ?,
-					 title = COALESCE(title, ?), description = ?, icon = ?, content = ?, updated_at = ?
+					 title = COALESCE(title, ?), description = ?, icon = ?, content = ?,
+					 artist = COALESCE(artist, ?), updated_at = ?
 					 WHERE id = ?`,
 				)
 				.run(
-					kindOf(link.url, info.ogType, page.contentType),
+					kind,
 					info.title,
 					info.description,
 					info.icon,
 					info.content,
+					kind === "music"
+						? artistOf(link.url, info.title, info.description)
+						: null,
 					now(),
 					id,
 				);

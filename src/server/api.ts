@@ -18,14 +18,15 @@
  *   GET    /api/push/key | POST /api/push/subscribe | /unsubscribe | /test
  *   GET    /api/tokens | POST /api/tokens {name, device} | DELETE /api/tokens/:id   (browser only)
  *   GET    /api/oauth/grants | DELETE /api/oauth/grants/:id    apps connected over OAuth (browser only)
- *   GET    /api/links?q=&tag=&site=&kind=&limit=&offset=    search (newest first without q)
+ *   GET    /api/links?q=&tag=&site=&kind=&done=&limit=&offset=    search (newest first without q; done=1 newest done first)
  *   POST   /api/links            {url, title?, note?, tags?}  -> {link, existed}
  *   POST   /api/links/import     {links: [{url, title?, tags?, addedAt?}]}
  *   GET    /api/links/tags | GET /api/links/kinds
  *   GET    /api/links/:id/image             the saved preview picture
- *   GET    /api/links/:id | PATCH {title?, note?, tags?} | DELETE
+ *   GET    /api/links/:id | PATCH {title?, note?, tags?, artist?} | DELETE
  *   POST   /api/links/:id/refetch
  *   PUT    /api/links/:id/keep  {happenedOn?, why?, moment?}  keep it | DELETE: unkeep
+ *   PUT    /api/links/:id/done  {day?}  listened, watched or read | DELETE: not yet
  *   GET    /api/kept?year=&limit=&offset=   kept links by when they happened, + years
  *   GET    /api/collections | POST {name, linkId?}
  *   GET    /api/collections/:id | PATCH {name?, order?} | DELETE (links stay)
@@ -104,6 +105,7 @@ import {
 	LinkError,
 	linkCount,
 	linkImagePath,
+	markDone,
 	saveLink,
 	searchLinks,
 	tagCounts,
@@ -353,6 +355,12 @@ async function route(req: Request): Promise<Response> {
 					tag: p.get("tag") ?? undefined,
 					site: p.get("site") ?? undefined,
 					kind: p.get("kind") ?? undefined,
+					done:
+						p.get("done") === "1"
+							? true
+							: p.get("done") === "0"
+								? false
+								: undefined,
 					limit: Number(p.get("limit")) || undefined,
 					offset: Number(p.get("offset")) || undefined,
 				}),
@@ -415,6 +423,7 @@ async function route(req: Request): Promise<Response> {
 					title: string | null;
 					note: string | null;
 					tags: string[] | string | null;
+					artist: string | null;
 				}>(req);
 				const link = updateLink(id, b);
 				return link ? json(link) : json({ error: "Not found." }, 404);
@@ -429,6 +438,17 @@ async function route(req: Request): Promise<Response> {
 				m === "PUT"
 					? keepLink(id, keepInput(await body<KeepBody>(req)))
 					: unkeepLink(id);
+			return link ? json(link) : json({ error: "Not found." }, 404);
+		}
+		if (id && parts[2] === "done" && (m === "PUT" || m === "DELETE")) {
+			let day: string | null = null;
+			if (m === "PUT") {
+				const b = await body<{ day: string }>(req);
+				if (typeof b.day === "string" && b.day && !validDay(b.day))
+					return json({ error: "That date doesn't look right." }, 400);
+				day = typeof b.day === "string" && b.day ? b.day : "";
+			}
+			const link = markDone(id, day);
 			return link ? json(link) : json({ error: "Not found." }, 404);
 		}
 		if (id && parts[2] === "opened" && m === "POST") {

@@ -20,6 +20,7 @@ function useTileLines() {
 	const [drop, setDrop] = useState<string | null>(null);
 	const [links, setLinks] = useState<string | null>(null);
 	const [kept, setKept] = useState<string | null>(null);
+	const [albums, setAlbums] = useState<string | null>(null);
 
 	useEffect(() => {
 		api<{ items: DropItem[] }>("/api/items?limit=1")
@@ -65,9 +66,17 @@ function useTileLines() {
 				);
 			})
 			.catch(() => {});
+		api<{ links: SavedLink[]; more: boolean }>(
+			"/api/links?kind=music&done=0&limit=99",
+		)
+			.then((r) => {
+				const n = r.links.length;
+				setAlbums(n ? `${n}${r.more ? "+" : ""} to listen` : "Nothing waiting");
+			})
+			.catch(() => {});
 	}, []);
 
-	return { drop, links, kept };
+	return { drop, links, kept, albums };
 }
 
 function Home() {
@@ -86,6 +95,7 @@ function Home() {
 		{ to: "/drop", name: "Drop", icon: "drop", line: lines.drop },
 		{ to: "/links", name: "Links", icon: "links", line: lines.links },
 		{ to: "/kept", name: "Kept", icon: "kept", line: lines.kept },
+		{ to: "/albums", name: "Albums", icon: "albums", line: lines.albums },
 	] as const;
 
 	return (

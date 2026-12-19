@@ -273,4 +273,14 @@ export const migrations: Array<{
 		INSERT INTO link_fts (link_fts) VALUES ('rebuild');
 		`,
 	},
+	{
+		name: "008_done",
+		sql: `
+		-- Listened, watched or read: the day it was done. Apart from kept,
+		-- which is only for what stood out. And an album's artist, from its page.
+		ALTER TABLE link ADD COLUMN done_on TEXT;
+		ALTER TABLE link ADD COLUMN artist TEXT;
+		CREATE INDEX link_kind_done ON link (kind, done_on);
+		`,
+	},
 ];

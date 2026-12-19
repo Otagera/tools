@@ -57,10 +57,12 @@ export function keepLink(id: string, input: KeepInput = {}): Link | null {
 			: (cur.kept?.moment ?? null);
 	getDb()
 		.prepare(
-			`UPDATE link SET kept_at = COALESCE(kept_at, ?), happened_on = ?, why = ?, moment = ?, updated_at = ?
+			`UPDATE link SET kept_at = COALESCE(kept_at, ?), happened_on = ?, why = ?, moment = ?,
+			 done_on = COALESCE(done_on, ?), updated_at = ?
 			 WHERE id = ?`,
 		)
-		.run(now, happenedOn, why, moment, now, id);
+		// Keeping it means you got to it: it counts as done, that day.
+		.run(now, happenedOn, why, moment, happenedOn, now, id);
 	changed(id);
 	return getLink(id);
 }

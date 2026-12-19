@@ -63,7 +63,43 @@ export interface Link {
 	kept: Kept | null;
 	/** Ids of the collections it's in. */
 	collections: string[];
+	/** YYYY-MM-DD: when it was listened to, watched or read. */
+	doneOn: string | null;
+	/** An album's artist. */
+	artist: string | null;
 	snippet?: string | null;
+}
+
+/** What "done" means for a kind, or null where it doesn't apply (a site, code). */
+export function doneWord(kind: Kind | null): string | null {
+	switch (kind) {
+		case "music":
+			return "Listened";
+		case "video":
+		case "film":
+			return "Watched";
+		case "book":
+		case "article":
+		case "pdf":
+			return "Read";
+		default:
+			return null;
+	}
+}
+
+/** Group by the month of a YYYY-MM-DD day, in the order given. */
+export function byDayMonth<T>(
+	items: T[],
+	day: (t: T) => string,
+): { month: string; items: T[] }[] {
+	const out: { month: string; items: T[] }[] = [];
+	for (const t of items) {
+		const month = day(t).slice(0, 7);
+		const last = out[out.length - 1];
+		if (last?.month === month) last.items.push(t);
+		else out.push({ month, items: [t] });
+	}
+	return out;
 }
 
 export interface Kept {
