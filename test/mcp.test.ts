@@ -78,7 +78,7 @@ test("the gate lets a CLI token reach /mcp and nothing else new", async () => {
 	assert.equal(page.status, 302, "tokens still don't open pages");
 });
 
-test("initialize and list the six tools", async () => {
+test("initialize and list the tools", async () => {
 	const init = await rpc("initialize", {
 		protocolVersion: "2025-06-18",
 		capabilities: {},
@@ -86,14 +86,21 @@ test("initialize and list the six tools", async () => {
 	});
 	assert.equal(init.serverInfo.name, "tools");
 	const { tools } = await rpc("tools/list");
-	assert.deepEqual(tools.map((t: { name: string }) => t.name).sort(), [
-		"drop_get",
-		"drop_list",
-		"drop_send_text",
-		"links_get",
-		"links_save",
-		"links_search",
-	]);
+	assert.deepEqual(
+		tools.map((t: { name: string }) => t.name).sort(),
+		[
+			"drop_get",
+			"drop_list",
+			"drop_send_text",
+			"collection_add",
+			"collections_list",
+			"kept_list",
+			"links_get",
+			"links_keep",
+			"links_save",
+			"links_search",
+		].sort(),
+	);
 });
 
 test("links: save, search by page text, read the text in parts", async () => {

@@ -25,6 +25,11 @@
  *   GET    /api/links/:id/image             the saved preview picture
  *   GET    /api/links/:id | PATCH {title?, note?, tags?} | DELETE
  *   POST   /api/links/:id/refetch
+ *   PUT    /api/links/:id/keep  {happenedOn?, why?, moment?}  keep it | DELETE: unkeep
+ *   GET    /api/kept?year=&limit=&offset=   kept links by when they happened, + years
+ *   GET    /api/collections | POST {name, linkId?}
+ *   GET    /api/collections/:id | PATCH {name?, order?} | DELETE (links stay)
+ *   POST   /api/collections/:id/items {linkId} | DELETE /api/collections/:id/items/:linkId
  */
 
 import { readFile } from "node:fs/promises";
@@ -56,6 +61,21 @@ import {
 	onDropEvent,
 	setPinned,
 } from "./drop/store.ts";
+import {
+	addToCollection,
+	createCollection,
+	deleteCollection,
+	getCollection,
+	keepLink,
+	keptCount,
+	keptYears,
+	listCollections,
+	listKept,
+	removeFromCollection,
+	renameCollection,
+	reorderCollection,
+	unkeepLink,
+} from "./links/kept.ts";
 import { imageMime } from "./links/page.ts";
 import {
 	deleteLink,
@@ -324,12 +344,14 @@ async function route(req: Request): Promise<Response> {
 				title: string;
 				note: string;
 				tags: string[] | string;
+				keep: boolean | KeepBody;
 			}>(req);
 			const r = saveLink({
 				url: String(b.url ?? ""),
 				title: typeof b.title === "string" ? b.title : null,
 				note: typeof b.note === "string" ? b.note.slice(0, 5000) : null,
 				tags: b.tags ?? null,
+				keep: b.keep ? keepInput(b.keep === true ? {} : b.keep) : undefined,
 				device,
 			});
 			return json(r, r.existed ? 200 : 201);
@@ -381,6 +403,13 @@ async function route(req: Request): Promise<Response> {
 				return json({ ok: true });
 			}
 		}
+		if (id && parts[2] === "keep" && (m === "PUT" || m === "DELETE")) {
+			const link =
+				m === "PUT"
+					? keepLink(id, keepInput(await body<KeepBody>(req)))
+					: unkeepLink(id);
+			return link ? json(link) : json({ error: "Not found." }, 404);
+		}
 		if (id && parts[2] === "refetch" && m === "POST") {
 			if (!getLink(id)) return json({ error: "Not found." }, 404);
 			enqueueFetch(id);
@@ -388,7 +417,80 @@ async function route(req: Request): Promise<Response> {
 		}
 	}
 
+	// ---- kept and collections
+	if (parts[0] === "kept" && !parts[1] && m === "GET") {
+		const p = url.searchParams;
+		return json({
+			...listKept({
+				year: Number(p.get("year")) || undefined,
+				limit: Number(p.get("limit")) || undefined,
+				offset: Number(p.get("offset")) || undefined,
+			}),
+			years: keptYears(),
+			total: keptCount(),
+		});
+	}
+	if (parts[0] === "collections") {
+		const id = parts[1];
+		if (!id && m === "GET") return json(listCollections());
+		if (!id && m === "POST") {
+			const b = await body<{ name: string; linkId: string }>(req);
+			const c = createCollection(b.name);
+			if (typeof b.linkId === "string") addToCollection(c.id, b.linkId);
+			return json(getCollection(c.id)?.collection, 201);
+		}
+		if (id && !parts[2]) {
+			if (m === "GET") {
+				const c = getCollection(id);
+				return c ? json(c) : json({ error: "Not found." }, 404);
+			}
+			if (m === "PATCH") {
+				const b = await body<{ name: string; order: string[] }>(req);
+				if (!getCollection(id)) return json({ error: "Not found." }, 404);
+				if (b.name !== undefined) renameCollection(id, b.name);
+				if (Array.isArray(b.order))
+					reorderCollection(
+						id,
+						b.order.filter((x) => typeof x === "string"),
+					);
+				return json(getCollection(id)?.collection);
+			}
+			if (m === "DELETE") {
+				deleteCollection(id);
+				return json({ ok: true });
+			}
+		}
+		if (id && parts[2] === "items") {
+			if (!parts[3] && m === "POST") {
+				const b = await body<{ linkId: string }>(req);
+				addToCollection(id, String(b.linkId ?? ""));
+				return json(getCollection(id)?.collection);
+			}
+			if (parts[3] && m === "DELETE") {
+				removeFromCollection(id, parts[3]);
+				return json({ ok: true });
+			}
+		}
+	}
+
 	return json({ error: "Not found." }, 404);
+}
+
+interface KeepBody {
+	happenedOn?: unknown;
+	why?: unknown;
+	moment?: unknown;
+}
+
+/** Only strings (or null to clear) get through. */
+function keepInput(b: KeepBody) {
+	const pick = (v: unknown) =>
+		v === null ? null : typeof v === "string" ? v : undefined;
+	return {
+		happenedOn: typeof b.happenedOn === "string" ? b.happenedOn : undefined,
+		why: pick(b.why),
+		moment: pick(b.moment),
+	};
 }
 
 export default defineEventHandler(async (event) => {

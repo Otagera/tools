@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon, KindIcon } from "../components/icons.tsx";
+import { CollectionsField, KeepPanel } from "../components/KeepPanel.tsx";
 import { useFacets } from "../components/LinksFilters.tsx";
 import { api } from "../lib/drop.ts";
 import {
@@ -574,7 +575,16 @@ function LinkRow({
 			<div className="min-w-0">
 				<div className="flex gap-2 text-[12px] faint">
 					<span className="one-line">{link.site}</span>
-					<span className="tnum ml-auto shrink-0">
+					{link.kept && (
+						<span
+							className="ml-auto shrink-0"
+							style={{ color: "var(--t-kept)" }}
+							title="Kept"
+						>
+							★
+						</span>
+					)}
+					<span className={`tnum shrink-0 ${link.kept ? "" : "ml-auto"}`}>
 						{shortDate(link.createdAt)}
 					</span>
 				</div>
@@ -781,6 +791,8 @@ function LinkDetail({
 				{flash}
 			</p>
 
+			{!editing && <KeepPanel link={link} onChanged={onChanged} />}
+
 			{link.note && !editing && (
 				<div>
 					<div className="label mb-1.5">Your note</div>
@@ -845,6 +857,10 @@ function LinkDetail({
 								None yet · add
 							</button>
 						)}
+					</dd>
+					<dt>In</dt>
+					<dd>
+						<CollectionsField link={link} />
 					</dd>
 					{link.fetchStatus !== "ok" && (
 						<>

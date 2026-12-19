@@ -78,9 +78,10 @@ function DropPage() {
 			const e = JSON.parse(m.data) as
 				| { type: "added" | "updated"; item: DropItem }
 				| { type: "removed"; id: string }
-				| { type: "link"; id: string };
-			// Link events share the stream; they're the Links page's business.
-			if (e.type === "link") return;
+				| { type: "link" | "collection"; id: string };
+			// Links and Kept share the stream; those events are their business.
+			if (e.type !== "added" && e.type !== "updated" && e.type !== "removed")
+				return;
 			setItems((prev) => {
 				if (e.type === "removed") return prev.filter((i) => i.id !== e.id);
 				const rest = prev.filter((i) => i.id !== e.item.id);

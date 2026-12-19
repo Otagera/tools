@@ -14,6 +14,7 @@ const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 function useTileLines() {
 	const [drop, setDrop] = useState<string | null>(null);
 	const [links, setLinks] = useState<string | null>(null);
+	const [kept, setKept] = useState<string | null>(null);
 
 	useEffect(() => {
 		api<{ items: DropItem[] }>("/api/items?limit=1")
@@ -44,9 +45,24 @@ function useTileLines() {
 				);
 			})
 			.catch(() => {});
+		api<{ links: SavedLink[]; total: number }>("/api/kept?limit=60")
+			.then((r) => {
+				const month = new Date().toISOString().slice(0, 7);
+				const n = r.links.filter((l) =>
+					l.kept?.happenedOn.startsWith(month),
+				).length;
+				setKept(
+					n
+						? `${n} this month`
+						: r.total
+							? `${r.total} kept`
+							: "What stood out",
+				);
+			})
+			.catch(() => {});
 	}, []);
 
-	return { drop, links };
+	return { drop, links, kept };
 }
 
 function Home() {
@@ -60,6 +76,7 @@ function Home() {
 	const tools = [
 		{ to: "/drop", name: "Drop", icon: "drop", line: lines.drop },
 		{ to: "/links", name: "Links", icon: "links", line: lines.links },
+		{ to: "/kept", name: "Kept", icon: "kept", line: lines.kept },
 	] as const;
 
 	return (

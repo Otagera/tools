@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { ToolIcon } from "../components/icons.tsx";
+import { KeptSidebar } from "../components/KeptSidebar.tsx";
 import { LinksFilters } from "../components/LinksFilters.tsx";
 import { ThemeToggle } from "../components/ThemeToggle.tsx";
 import appCss from "../styles.css?url";
@@ -72,6 +73,7 @@ const NAV = [
 	{ to: "/", label: "Home", icon: "home" },
 	{ to: "/drop", label: "Drop", icon: "drop" },
 	{ to: "/links", label: "Links", icon: "links" },
+	{ to: "/kept", label: "Kept", icon: "kept" },
 	{ to: "/settings", label: "Settings", icon: "settings" },
 ] as const;
 
@@ -115,6 +117,7 @@ function Layout() {
 					))}
 				</nav>
 				{path.startsWith("/links") && <LinksFilters />}
+				{path.startsWith("/kept") && <KeptSidebar />}
 				<div className="mt-auto flex items-center gap-2 px-2.5 pt-6">
 					<ThemeToggle />
 				</div>
@@ -143,6 +146,7 @@ const ICON_PATHS: Record<string, string> = {
 	Drop: "M12 4v11M7 10l5 5 5-5M5 20h14",
 	Links:
 		"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+	Kept: "M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.6l-5.1 2.7 1-5.7-4.1-4 5.7-.8z",
 	Settings:
 		"M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12h2M3 12h2M12 3v2M12 19v2M17 7l1.4-1.4M5.6 18.4 7 17M17 17l1.4 1.4M5.6 5.6 7 7",
 };

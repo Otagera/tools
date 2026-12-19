@@ -120,6 +120,8 @@ const PATHS = {
 		"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
 	settings:
 		"M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12h2M3 12h2M12 3v2M12 19v2M17 7l1.4-1.4M5.6 18.4 7 17M17 17l1.4 1.4M5.6 5.6 7 7",
+	kept: "M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.6l-5.1 2.7 1-5.7-4.1-4 5.7-.8z",
+	collection: "M4 9h16v11H4zM6 6h12M8 3h8",
 	search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
 	open: "M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5",
 	copy: "M9 9h10v11H9zM15 9V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h4",
@@ -163,15 +165,8 @@ export function Icon({
 export function ToolIcon({
 	name,
 	size = 20,
-}: { name: "home" | "drop" | "links" | "settings" } & P) {
-	const bg =
-		name === "home"
-			? "var(--accent)"
-			: name === "drop"
-				? "var(--t-drop)"
-				: name === "links"
-					? "var(--t-links)"
-					: "var(--t-settings)";
+}: { name: "home" | "drop" | "links" | "kept" | "settings" } & P) {
+	const bg = name === "home" ? "var(--accent)" : `var(--t-${name})`;
 	return (
 		<span
 			aria-hidden="true"

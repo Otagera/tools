@@ -103,7 +103,9 @@ export type DropEvent =
 	| { type: "updated"; item: DropItem }
 	| { type: "removed"; id: string }
 	/** A link was saved, changed, fetched or deleted: refetch it by id. */
-	| { type: "link"; id: string };
+	| { type: "link"; id: string }
+	/** A collection was made, renamed, reordered, filled or deleted. */
+	| { type: "collection"; id: string };
 
 const listeners = new Set<(e: DropEvent) => void>();
 

@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Icon } from "../components/icons.tsx";
 import { api } from "../lib/drop.ts";
-import { firstUrl, type Link, tagColor } from "../lib/links.ts";
+import { firstUrl, type Link, tagColor, today } from "../lib/links.ts";
 
 /**
  * Where a shared link lands (sw.js sends link shares here; files and plain
@@ -37,7 +37,7 @@ function SharedPage() {
 			.then((r) => setTags(r.slice(0, 10).map((t) => t.tag)))
 			.catch(() => {});
 	}, []);
-	const [busy, setBusy] = useState<"drop" | "link" | null>(null);
+	const [busy, setBusy] = useState<"drop" | "link" | "keep" | null>(null);
 	const [error, setError] = useState<string | null>(null);
 
 	async function sendToMac() {
@@ -55,17 +55,28 @@ function SharedPage() {
 		}
 	}
 
-	async function saveLink() {
-		setBusy("link");
+	/** Save it; keeping it too makes the note the reason it stood out. */
+	async function saveLink(keep = false) {
+		setBusy(keep ? "keep" : "link");
 		setError(null);
 		try {
 			const r = await api<{ link: Link; existed: boolean }>("/api/links", {
 				method: "POST",
-				json: { url: link, title: title || null, note, tags: chosen },
+				json: {
+					url: link,
+					title: title || null,
+					note: keep ? null : note,
+					tags: chosen,
+					keep: keep
+						? { why: note.trim() || null, happenedOn: today() }
+						: undefined,
+				},
 			});
 			navigate({
 				to: "/links",
-				search: { saved: r.link.id, existed: r.existed ? 1 : undefined },
+				search: keep
+					? { id: r.link.id }
+					: { saved: r.link.id, existed: r.existed ? 1 : undefined },
 			});
 		} catch (e) {
 			setError((e as Error).message);
@@ -124,7 +135,7 @@ function SharedPage() {
 				<span className="label">Note</span>
 				<input
 					className="field h-12 w-full px-3.5 text-[15px]"
-					placeholder="Why you saved it (optional)"
+					placeholder="Why you saved it, or why it stood out"
 					value={note}
 					onChange={(e) => setNote(e.target.value)}
 				/>
@@ -158,7 +169,7 @@ function SharedPage() {
 				</div>
 			)}
 
-			<div className="grid grid-cols-[1fr_1.4fr] gap-3 pt-1">
+			<div className="grid grid-cols-3 gap-2.5 pt-1">
 				<button
 					type="button"
 					className="btn h-14 text-[15px]"
@@ -169,9 +180,21 @@ function SharedPage() {
 				</button>
 				<button
 					type="button"
+					className="btn h-14 text-[15px]"
+					disabled={busy !== null}
+					onClick={() => saveLink(true)}
+					style={{
+						background: "color-mix(in srgb, var(--t-kept) 16%, var(--card))",
+						color: "var(--text)",
+					}}
+				>
+					{busy === "keep" ? "Keeping…" : "★ Keep"}
+				</button>
+				<button
+					type="button"
 					className="btn btn-accent h-14 text-[15px]"
 					disabled={busy !== null}
-					onClick={saveLink}
+					onClick={() => saveLink()}
 				>
 					{busy === "link" ? "Saving…" : "Save link"}
 				</button>

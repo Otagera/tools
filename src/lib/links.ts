@@ -59,7 +59,30 @@ export interface Link {
 	device: string;
 	createdAt: string;
 	updatedAt: string;
+	/** Set when it's kept: something that stood out. */
+	kept: Kept | null;
+	/** Ids of the collections it's in. */
+	collections: string[];
 	snippet?: string | null;
+}
+
+export interface Kept {
+	keptAt: string;
+	/** YYYY-MM-DD: when it happened. */
+	happenedOn: string;
+	why: string | null;
+	/** A timestamp, a track or a quote. */
+	moment: string | null;
+}
+
+export interface Collection {
+	id: string;
+	name: string;
+	count: number;
+	covers: string[];
+	kinds: Kind[];
+	createdAt: string;
+	updatedAt: string;
 }
 
 /** The first http(s) URL in a piece of text. */
@@ -100,4 +123,85 @@ export function shortDate(iso: string): string {
 	return d.getFullYear() === now.getFullYear()
 		? day
 		: `${day} ${d.getFullYear()}`;
+}
+
+const LONG_MONTHS =
+	"January February March April May June July August September October November December".split(
+		" ",
+	);
+
+/** "2026-12" to "December 2026" (or just "December" in the current year if short). */
+export function monthLabel(ym: string, short = false): string {
+	const [y, m] = ym.split("-").map(Number);
+	const name = LONG_MONTHS[m - 1] ?? ym;
+	return short && y === new Date().getFullYear() ? name : `${name} ${y}`;
+}
+
+/** "14 Dec 2026" from YYYY-MM-DD, without time-zone shifts. */
+export function dayLabel(day: string): string {
+	const [y, m, d] = day.split("-").map(Number);
+	return `${d} ${MONTHS[m - 1]} ${y}`;
+}
+
+/** Today as YYYY-MM-DD on this device. */
+export function today(): string {
+	const d = new Date();
+	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** What the moment field means for each kind. */
+export function momentHint(kind: Kind | null): string {
+	switch (kind) {
+		case "video":
+		case "film":
+			return "A timestamp, like 23:10";
+		case "music":
+			return "A track";
+		case "book":
+		case "article":
+		case "pdf":
+			return "A line worth keeping";
+		default:
+			return "A part, or a line";
+	}
+}
+
+/** "1:02:03" or "23:10" to seconds; null if it isn't a timestamp. */
+export function timestampSeconds(s: string): number | null {
+	const m = s.trim().match(/^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})$/);
+	if (!m) return null;
+	return Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+}
+
+/** A video address that starts at the moment, when the moment is a timestamp. */
+export function momentUrl(url: string, moment: string | null): string | null {
+	const secs = moment ? timestampSeconds(moment) : null;
+	if (secs === null) return null;
+	try {
+		const u = new URL(url);
+		const host = u.hostname.replace(/^(www|m|music)\./, "");
+		if (host === "youtube.com" || host === "youtu.be") {
+			u.searchParams.set("t", `${secs}s`);
+			return u.toString();
+		}
+		if (host === "vimeo.com") {
+			u.hash = `t=${secs}s`;
+			return u.toString();
+		}
+	} catch {}
+	return null;
+}
+
+/** Group kept links by the month they happened in, newest first. */
+export function byMonth<T extends { kept: Kept | null }>(
+	links: T[],
+): { month: string; links: T[] }[] {
+	const out: { month: string; links: T[] }[] = [];
+	for (const l of links) {
+		const month = l.kept?.happenedOn.slice(0, 7) ?? "";
+		const last = out[out.length - 1];
+		if (last?.month === month) last.links.push(l);
+		else out.push({ month, links: [l] });
+	}
+	return out;
 }

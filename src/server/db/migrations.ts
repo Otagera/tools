@@ -192,4 +192,32 @@ export const migrations: Array<{
 		CREATE INDEX link_kind ON link (kind);
 		`,
 	},
+	{
+		name: "005_kept",
+		sql: `
+		-- Kept: things that stood out, looked back on by when they happened.
+		-- A link is kept when kept_at is set; nothing else changes for it.
+		ALTER TABLE link ADD COLUMN kept_at TEXT;
+		ALTER TABLE link ADD COLUMN happened_on TEXT;  -- YYYY-MM-DD, when you watched/read/heard it
+		ALTER TABLE link ADD COLUMN why TEXT;          -- one line, optional
+		ALTER TABLE link ADD COLUMN moment TEXT;       -- a timestamp, track or quote, optional
+		CREATE INDEX link_happened ON link (happened_on) WHERE kept_at IS NOT NULL;
+
+		-- Collections sit beside kinds and tags. A link can be in many.
+		CREATE TABLE collection (
+			id         TEXT PRIMARY KEY,
+			name       TEXT NOT NULL,
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		);
+		CREATE TABLE collection_item (
+			collection_id TEXT NOT NULL REFERENCES collection (id) ON DELETE CASCADE,
+			link_id       TEXT NOT NULL REFERENCES link (id) ON DELETE CASCADE,
+			position      INTEGER NOT NULL,
+			added_at      TEXT NOT NULL,
+			PRIMARY KEY (collection_id, link_id)
+		);
+		CREATE INDEX collection_item_link ON collection_item (link_id);
+		`,
+	},
 ];

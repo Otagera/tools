@@ -10,6 +10,7 @@ import { config } from "../config.ts";
 import { getDb } from "../db/index.ts";
 import { emit, newId } from "../drop/store.ts";
 import { createLogger } from "../log.ts";
+import { type KeepInput, keepLink } from "./kept.ts";
 import {
 	fetchImage,
 	fetchPage,
@@ -41,11 +42,24 @@ export interface Link {
 	device: string;
 	createdAt: string;
 	updatedAt: string;
+	/** Set when it's kept: something that stood out. */
+	kept: Kept | null;
+	/** Ids of the collections it's in. */
+	collections: string[];
 	/** Search results only: the matching bit of the page, with [ ] around hits. */
 	snippet?: string | null;
 }
 
-interface Row {
+export interface Kept {
+	keptAt: string;
+	/** YYYY-MM-DD: when it happened (watched, read, heard). */
+	happenedOn: string;
+	why: string | null;
+	/** A timestamp, a track or a quote. */
+	moment: string | null;
+}
+
+export interface Row {
 	id: string;
 	url: string;
 	title: string | null;
@@ -61,13 +75,18 @@ interface Row {
 	device: string;
 	created_at: string;
 	updated_at: string;
+	kept_at: string | null;
+	happened_on: string | null;
+	why: string | null;
+	moment: string | null;
+	in_collections: string | null;
 	snippet?: string | null;
 }
 
-const COLS =
-	"l.id, l.url, l.title, l.description, l.site, l.icon, l.kind, l.image, l.note, l.tags, l.fetch_status, l.fetch_error, l.device, l.created_at, l.updated_at";
+export const COLS =
+	"l.id, l.url, l.title, l.description, l.site, l.icon, l.kind, l.image, l.note, l.tags, l.fetch_status, l.fetch_error, l.device, l.created_at, l.updated_at, l.kept_at, l.happened_on, l.why, l.moment, (SELECT group_concat(ci.collection_id) FROM collection_item ci WHERE ci.link_id = l.id) AS in_collections";
 
-const toLink = (r: Row): Link => ({
+export const toLink = (r: Row): Link => ({
 	id: r.id,
 	url: r.url,
 	title: r.title,
@@ -86,6 +105,15 @@ const toLink = (r: Row): Link => ({
 	device: r.device,
 	createdAt: r.created_at,
 	updatedAt: r.updated_at,
+	kept: r.kept_at
+		? {
+				keptAt: r.kept_at,
+				happenedOn: r.happened_on ?? r.kept_at.slice(0, 10),
+				why: r.why,
+				moment: r.moment,
+			}
+		: null,
+	collections: r.in_collections ? r.in_collections.split(",") : [],
 	...(r.snippet !== undefined ? { snippet: r.snippet } : {}),
 });
 
@@ -117,7 +145,7 @@ export function normalizeTags(
 
 const packTags = (tags: string[]) => `,${tags.join(",")},`.replace(/^,,$/, ",");
 
-const changed = (id: string) => emit({ type: "link", id });
+export const changed = (id: string) => emit({ type: "link", id });
 
 // ------------------------------------------------------------------ reads
 
@@ -254,6 +282,24 @@ export function saveLink(input: {
 	tags?: string[] | string | null;
 	device: string;
 	/** Import: keep the bookmark's original date. */
+	createdAt?: string;
+	/** Keep it as it's saved (share sheet's Keep). */
+	keep?: KeepInput;
+}): { link: Link; existed: boolean } {
+	const r = saveLinkOnly(input);
+	if (input.keep) {
+		keepLink(r.link.id, input.keep);
+		return { ...r, link: getLink(r.link.id) as Link };
+	}
+	return r;
+}
+
+function saveLinkOnly(input: {
+	url: string;
+	title?: string | null;
+	note?: string | null;
+	tags?: string[] | string | null;
+	device: string;
 	createdAt?: string;
 }): { link: Link; existed: boolean } {
 	const url = normalizeUrl(input.url);

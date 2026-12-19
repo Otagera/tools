@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DropRouteImport } from './routes/drop'
+import { Route as KeptRouteImport } from './routes/kept'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SharedRouteImport } from './routes/shared'
@@ -25,6 +26,11 @@ const IndexRoute = IndexRouteImport.update({
 const DropRoute = DropRouteImport.update({
   id: '/drop',
   path: '/drop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KeptRoute = KeptRouteImport.update({
+  id: '/kept',
+  path: '/kept',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -56,6 +62,7 @@ const LinksSaveRoute = LinksSaveRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/drop': typeof DropRoute
+  '/kept': typeof KeptRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
   '/shared': typeof SharedRoute
@@ -65,6 +72,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/drop': typeof DropRoute
+  '/kept': typeof KeptRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
   '/shared': typeof SharedRoute
@@ -75,6 +83,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/drop': typeof DropRoute
+  '/kept': typeof KeptRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
   '/shared': typeof SharedRoute
@@ -86,6 +95,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/drop'
+    | '/kept'
     | '/login'
     | '/settings'
     | '/shared'
@@ -95,6 +105,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/drop'
+    | '/kept'
     | '/login'
     | '/settings'
     | '/shared'
@@ -104,6 +115,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/drop'
+    | '/kept'
     | '/login'
     | '/settings'
     | '/shared'
@@ -114,6 +126,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DropRoute: typeof DropRoute
+  KeptRoute: typeof KeptRoute
   LoginRoute: typeof LoginRoute
   SettingsRoute: typeof SettingsRoute
   SharedRoute: typeof SharedRoute
@@ -135,6 +148,13 @@ declare module '@tanstack/react-router' {
       path: '/drop'
       fullPath: '/drop'
       preLoaderRoute: typeof DropRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/kept': {
+      id: '/kept'
+      path: '/kept'
+      fullPath: '/kept'
+      preLoaderRoute: typeof KeptRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -178,6 +198,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DropRoute: DropRoute,
+  KeptRoute: KeptRoute,
   LoginRoute: LoginRoute,
   SettingsRoute: SettingsRoute,
   SharedRoute: SharedRoute,
