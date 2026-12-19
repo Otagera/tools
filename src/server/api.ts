@@ -30,6 +30,11 @@
  *   GET    /api/collections | POST {name, linkId?}
  *   GET    /api/collections/:id | PATCH {name?, order?} | DELETE (links stay)
  *   POST   /api/collections/:id/items {linkId} | DELETE /api/collections/:id/items/:linkId
+ *   POST   /api/links/:id/opened            the page was opened (for memories)
+ *   GET    /api/memories?today=YYYY-MM-DD   today's memories, worked out now
+ *   POST   /api/memories/seen {id} | POST /api/memories/fewer {rule}
+ *   GET    /api/memories/settings | DELETE /api/memories/rules[/:rule] (undo "fewer")
+ *   PUT    /api/nudge {on}                  the one "Tools exists" reminder
  */
 
 import { readFile } from "node:fs/promises";
@@ -75,7 +80,20 @@ import {
 	renameCollection,
 	reorderCollection,
 	unkeepLink,
+	validDay,
 } from "./links/kept.ts";
+import {
+	fewerLikeThis,
+	listMemories,
+	markCollectionOpened,
+	markOpened,
+	markSeen,
+	RULE_LABELS,
+	RULES,
+	type Rule,
+	resetRules,
+	ruleLevels,
+} from "./links/memories.ts";
 import { imageMime } from "./links/page.ts";
 import {
 	deleteLink,
@@ -92,6 +110,7 @@ import {
 	updateLink,
 } from "./links/store.ts";
 import { createLogger } from "./log.ts";
+import { noteVisit, nudgeOn, setNudge } from "./nudge.ts";
 import { listGrants, revokeGrant } from "./oauth/store.ts";
 import {
 	removeSubscription,
@@ -167,6 +186,8 @@ async function route(req: Request): Promise<Response> {
 	const m = req.method;
 	const parts = path.split("/").slice(2); // after "/api"
 	const device = callerDevice(req);
+	// Someone opened Tools in a browser (scripts and Claude don't count).
+	if (!bearer(req)) noteVisit();
 
 	if (path === "/api/status" && m === "GET")
 		return json({
@@ -410,6 +431,10 @@ async function route(req: Request): Promise<Response> {
 					: unkeepLink(id);
 			return link ? json(link) : json({ error: "Not found." }, 404);
 		}
+		if (id && parts[2] === "opened" && m === "POST") {
+			markOpened(id);
+			return json({ ok: true });
+		}
 		if (id && parts[2] === "refetch" && m === "POST") {
 			if (!getLink(id)) return json({ error: "Not found." }, 404);
 			enqueueFetch(id);
@@ -442,6 +467,7 @@ async function route(req: Request): Promise<Response> {
 		if (id && !parts[2]) {
 			if (m === "GET") {
 				const c = getCollection(id);
+				if (c && !bearer(req)) markCollectionOpened(id);
 				return c ? json(c) : json({ error: "Not found." }, 404);
 			}
 			if (m === "PATCH") {
@@ -471,6 +497,51 @@ async function route(req: Request): Promise<Response> {
 				return json({ ok: true });
 			}
 		}
+	}
+
+	// ---- memories
+	if (parts[0] === "memories") {
+		if (!parts[1] && m === "GET") {
+			const t = url.searchParams.get("today") ?? "";
+			const today = validDay(t) ? t : new Date().toISOString().slice(0, 10);
+			return json(listMemories(today));
+		}
+		if (parts[1] === "seen" && m === "POST") {
+			const b = await body<{ id: string }>(req);
+			if (typeof b.id !== "string" || !b.id)
+				return json({ error: "Which memory?" }, 400);
+			markSeen(b.id);
+			return json({ ok: true });
+		}
+		if (parts[1] === "fewer" && m === "POST") {
+			const b = await body<{ rule: string }>(req);
+			if (!(RULES as readonly string[]).includes(String(b.rule)))
+				return json({ error: "Unknown kind of memory." }, 400);
+			return json({ level: fewerLikeThis(b.rule as Rule) });
+		}
+		if (parts[1] === "settings" && m === "GET") {
+			const levels = ruleLevels();
+			return json({
+				rules: RULES.map((r) => ({
+					rule: r,
+					label: RULE_LABELS[r],
+					level: levels[r],
+				})),
+				nudge: nudgeOn(),
+			});
+		}
+		if (parts[1] === "rules" && m === "DELETE") {
+			const r = parts[2];
+			if (r && !(RULES as readonly string[]).includes(r))
+				return json({ error: "Unknown kind of memory." }, 400);
+			resetRules(r as Rule | undefined);
+			return json({ ok: true });
+		}
+	}
+	if (path === "/api/nudge" && m === "PUT") {
+		const b = await body<{ on: boolean }>(req);
+		setNudge(b.on === true);
+		return json({ on: nudgeOn() });
 	}
 
 	return json({ error: "Not found." }, 404);

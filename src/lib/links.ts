@@ -205,3 +205,36 @@ export function byMonth<T extends { kept: Kept | null }>(
 	}
 	return out;
 }
+
+/** Note that a link's page was opened (memories leave out what you went back to). */
+export function noteOpened(id: string): void {
+	fetch(`/api/links/${id}/opened`, { method: "POST", keepalive: true }).catch(
+		() => {},
+	);
+}
+
+export type MemoryRule =
+	| "on_this_day"
+	| "last_month"
+	| "rediscover"
+	| "never_reopened"
+	| "your_year";
+
+export interface Memory {
+	id: string;
+	rule: MemoryRule;
+	kicker: string;
+	title: string;
+	summary: string;
+	links: Link[];
+	collectionId?: string;
+	seen: boolean;
+}
+
+export const RULE_FEWER: Record<MemoryRule, string> = {
+	on_this_day: "fewer “on this day”",
+	last_month: "fewer monthly recaps",
+	rediscover: "fewer rediscovered collections",
+	never_reopened: "fewer “never reopened”",
+	your_year: "fewer year reviews",
+};

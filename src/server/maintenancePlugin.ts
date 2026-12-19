@@ -7,6 +7,7 @@ import { definePlugin } from "nitro";
 import { runMaintenance } from "./drop/files.ts";
 import { resumePendingFetches } from "./links/store.ts";
 import { createLogger } from "./log.ts";
+import { maybeNudge } from "./nudge.ts";
 import { pruneOAuth } from "./oauth/store.ts";
 
 const log = createLogger("maintenance");
@@ -20,6 +21,7 @@ export default definePlugin(() => {
 		try {
 			runMaintenance();
 			pruneOAuth();
+			maybeNudge().catch((e) => log.error("NUDGE_FAILED", undefined, e));
 		} catch (e) {
 			log.error("MAINTENANCE_FAILED", undefined, e);
 		}

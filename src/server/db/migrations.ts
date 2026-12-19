@@ -220,4 +220,23 @@ export const migrations: Array<{
 		CREATE INDEX collection_item_link ON collection_item (link_id);
 		`,
 	},
+	{
+		name: "006_memories",
+		sql: `
+		-- Memories are worked out on request; these only remember what was
+		-- opened (for "kept, never reopened" and "rediscover"), what was seen,
+		-- and which kinds of memory were turned down.
+		ALTER TABLE link ADD COLUMN opened_at TEXT;
+		ALTER TABLE collection ADD COLUMN opened_at TEXT;
+		CREATE TABLE memory_seen (
+			id      TEXT PRIMARY KEY,
+			seen_at TEXT NOT NULL
+		);
+		CREATE TABLE memory_rule (
+			rule       TEXT PRIMARY KEY,
+			fewer      INTEGER NOT NULL DEFAULT 0,  -- 1 less often, 2 off
+			updated_at TEXT NOT NULL
+		);
+		`,
+	},
 ];

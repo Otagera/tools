@@ -13,6 +13,7 @@ import {
 	KIND_LABELS,
 	momentUrl,
 	monthLabel,
+	noteOpened,
 	type Link as SavedLink,
 } from "../lib/links.ts";
 
@@ -260,6 +261,7 @@ function KeptCard({
 						href={jump}
 						target="_blank"
 						rel="noreferrer"
+						onClick={() => noteOpened(link.id)}
 						className="mt-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-semibold no-underline tnum"
 						style={{
 							background: "var(--accent-soft)",

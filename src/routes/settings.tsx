@@ -35,6 +35,7 @@ function SettingsPage() {
 				</div>
 			</Section>
 			<Notifications />
+			<MemoriesSettings />
 			<ChromeLinks />
 			<CliTokens />
 			<ConnectedApps />
@@ -51,6 +52,82 @@ function SettingsPage() {
 				Sign out
 			</button>
 		</div>
+	);
+}
+
+// ----------------------------------------------------------------- memories
+
+interface MemorySettings {
+	rules: { rule: string; label: string; level: number }[];
+	nudge: boolean;
+}
+
+function MemoriesSettings() {
+	const [data, setData] = useState<MemorySettings | null>(null);
+	const load = useCallback(() => {
+		api<MemorySettings>("/api/memories/settings")
+			.then(setData)
+			.catch(() => {});
+	}, []);
+	useEffect(load, [load]);
+	if (!data) return null;
+	const down = data.rules.filter((r) => r.level > 0);
+
+	return (
+		<Section title="Memories">
+			<p className="text-[14px] muted">
+				Worked out each time you open Home, from what you kept and saved.
+				Nothing is sent to you about them.
+			</p>
+			{down.length > 0 && (
+				<ul className="space-y-1.5">
+					{down.map((r) => (
+						<li key={r.rule} className="flex items-center gap-3 text-[14px]">
+							<span className="flex-1">
+								{r.label}{" "}
+								<span className="faint">
+									· {r.level >= 2 ? "off" : "less often"}
+								</span>
+							</span>
+							<button
+								type="button"
+								className="btn btn-quiet px-3 py-1.5 text-[13px]"
+								onClick={async () => {
+									await api(`/api/memories/rules/${r.rule}`, {
+										method: "DELETE",
+									});
+									load();
+								}}
+							>
+								Bring back
+							</button>
+						</li>
+					))}
+				</ul>
+			)}
+			<label className="flex items-start gap-3 text-[14px]">
+				<input
+					type="checkbox"
+					className="mt-1 h-4 w-4"
+					style={{ accentColor: "var(--accent)" }}
+					checked={data.nudge}
+					onChange={async (e) => {
+						await api("/api/nudge", {
+							method: "PUT",
+							json: { on: e.target.checked },
+						});
+						load();
+					}}
+				/>
+				<span>
+					Remind me Tools exists
+					<span className="block text-[13px] faint">
+						One notification if you haven't opened it in two weeks, at most once
+						a fortnight. Needs notifications on above.
+					</span>
+				</span>
+			</label>
+		</Section>
 	);
 }
 

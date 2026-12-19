@@ -9,6 +9,7 @@ import {
 	KINDS,
 	type Kind,
 	type Link,
+	noteOpened,
 	shortDate,
 	snippetParts,
 	tagColor,
@@ -753,6 +754,7 @@ function LinkDetail({
 					target="_blank"
 					rel="noreferrer"
 					className="action btn btn-accent"
+					onClick={() => noteOpened(link.id)}
 				>
 					<Icon name="open" size={18} />
 					Open page

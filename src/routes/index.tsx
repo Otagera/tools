@@ -1,11 +1,16 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AppGlyphIcon, ToolIcon } from "../components/icons.tsx";
+import { MemoryRow, Story, useMemories } from "../components/Memories.tsx";
 import { APPS } from "../lib/apps.ts";
 import { api, type DropItem, timeAgo } from "../lib/drop.ts";
 import type { Link as SavedLink } from "../lib/links.ts";
 
-export const Route = createFileRoute("/")({ component: Home });
+export const Route = createFileRoute("/")({
+	validateSearch: (s: Record<string, unknown>): { m?: string } =>
+		typeof s.m === "string" && s.m ? { m: s.m } : {},
+	component: Home,
+});
 
 const DAYS = "Sun Mon Tue Wed Thu Fri Sat".split(" ");
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
@@ -67,6 +72,10 @@ function useTileLines() {
 
 function Home() {
 	const lines = useTileLines();
+	const { m } = Route.useSearch();
+	const navigate = useNavigate({ from: "/" });
+	const { memories, reload } = useMemories();
+	const open = memories.find((x) => x.id === m);
 	const [today, setToday] = useState("");
 	useEffect(() => {
 		const d = new Date();
@@ -85,6 +94,23 @@ function Home() {
 				<h1 className="page-title">Tools</h1>
 				<span className="label">{today}</span>
 			</header>
+
+			<MemoryRow
+				memories={memories}
+				onOpen={(id) => navigate({ search: { m: id } })}
+			/>
+
+			{open && (
+				<Story
+					key={open.id}
+					memory={open}
+					onClose={() => {
+						navigate({ search: {}, replace: true });
+						reload();
+					}}
+					onFewer={() => {}}
+				/>
+			)}
 
 			<section aria-labelledby="tools-h">
 				<h2 id="tools-h" className="label mb-3">

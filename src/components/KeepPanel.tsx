@@ -7,6 +7,7 @@ import {
 	type Link,
 	momentHint,
 	momentUrl,
+	noteOpened,
 	today,
 } from "../lib/links.ts";
 import { Icon } from "./icons.tsx";
@@ -98,6 +99,7 @@ export function KeepPanel({
 						href={jump}
 						target="_blank"
 						rel="noreferrer"
+						onClick={() => noteOpened(link.id)}
 						className="tnum mt-2 inline-flex items-center gap-1 rounded-md px-2 py-1 text-[13px] font-semibold no-underline"
 						style={{
 							background: "var(--accent-soft)",
