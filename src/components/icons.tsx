@@ -199,8 +199,8 @@ export const APP_GLYPHS = {
 	calendar: "M4 5h16v15H4zM4 10h16M9 3v4M15 3v4",
 	logs: "M5 7h14M5 12h10M5 17h6",
 	deploy: "M12 19V5M6 11l6-6 6 6",
+	car: "M3 16V7h11l4 4h3v5h-2M15 16H9M5 16H3M3 11h15M7 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
 	app: "M5 5h14v14H5z",
-	car: "M5 5h14v14H5z",
 } as const;
 
 export type AppGlyph = keyof typeof APP_GLYPHS;
