@@ -200,6 +200,7 @@ export const APP_GLYPHS = {
 	logs: "M5 7h14M5 12h10M5 17h6",
 	deploy: "M12 19V5M6 11l6-6 6 6",
 	app: "M5 5h14v14H5z",
+	car: "M5 5h14v14H5z",
 } as const;
 
 export type AppGlyph = keyof typeof APP_GLYPHS;
