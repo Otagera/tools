@@ -65,7 +65,7 @@ export const APPS: AppLink[] = [
 	},
 	{
 		name: "Paratransit",
-		url: "https://admin.otagera.xyz",
+		url: "https://paratransit.otagera.xyz",
 		what: "Paratransit",
 		color: "#1f8a5b",
 		glyph: "car",
