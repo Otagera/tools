@@ -1,6 +1,7 @@
 import { startRegistration } from "@simplewebauthn/browser";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ThemeToggle } from "../components/ThemeToggle.tsx";
 import { api } from "../lib/drop.ts";
 import { bookmarklet } from "../lib/links.ts";
 
@@ -14,7 +15,7 @@ function Section({
 	children: React.ReactNode;
 }) {
 	return (
-		<section className="panel space-y-3 p-4">
+		<section className="panel space-y-3 p-5">
 			<h2 className="text-[16px] font-semibold">{title}</h2>
 			{children}
 		</section>
@@ -23,7 +24,16 @@ function Section({
 
 function SettingsPage() {
 	return (
-		<div className="space-y-4">
+		<div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pt-6 pb-10 min-[60rem]:px-10 min-[60rem]:pt-10">
+			<h1 className="page-title px-1">Settings</h1>
+			<Section title="Appearance">
+				<div className="flex items-center gap-3">
+					<ThemeToggle />
+					<span className="text-[14px] muted">
+						Light or dark. Until you choose, Tools follows the device.
+					</span>
+				</div>
+			</Section>
 			<Notifications />
 			<ChromeLinks />
 			<CliTokens />
@@ -31,7 +41,7 @@ function SettingsPage() {
 			<Passkeys />
 			<button
 				type="button"
-				className="btn px-4 py-2 text-[14px]"
+				className="btn btn-quiet btn-danger self-start px-4 py-2 text-[14px]"
 				onClick={async () => {
 					await fetch("/auth/logout", { method: "POST" });
 					navigator.serviceWorker?.controller?.postMessage("clear");

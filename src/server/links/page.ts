@@ -101,8 +101,14 @@ export interface FetchedPage {
 	html: string | null;
 }
 
-/** GET with manual redirects (each hop checked), a timeout and a size cap. */
-export async function fetchPage(url: string): Promise<FetchedPage> {
+/**
+ * GET with manual redirects, each hop's address checked, and a timeout.
+ * Returns the final response unread, and where it ended up.
+ */
+async function guardedFetch(
+	url: string,
+	accept: string,
+): Promise<{ res: Response; finalUrl: string }> {
 	let current = new URL(url);
 	for (let hop = 0; hop < 6; hop++) {
 		await assertPublic(current);
@@ -110,7 +116,7 @@ export async function fetchPage(url: string): Promise<FetchedPage> {
 			redirect: "manual",
 			headers: {
 				"User-Agent": UA,
-				Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5",
+				Accept: accept,
 				"Accept-Language": "en;q=0.9",
 			},
 			signal: AbortSignal.timeout(12_000),
@@ -126,39 +132,219 @@ export async function fetchPage(url: string): Promise<FetchedPage> {
 			await res.body?.cancel();
 			throw new Error(`The site answered ${res.status}.`);
 		}
-		const contentType = res.headers.get("content-type") ?? "";
-		if (!/html|xml/i.test(contentType)) {
-			await res.body?.cancel();
-			return { finalUrl: current.toString(), contentType, html: null };
-		}
-		// Read at most MAX_BYTES; pages bigger than that are cut, not refused.
-		const reader = res.body?.getReader();
-		const chunks: Uint8Array[] = [];
-		let total = 0;
-		while (reader) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			chunks.push(value);
-			total += value.byteLength;
-			if (total >= MAX_BYTES) {
-				await reader.cancel();
-				break;
-			}
-		}
-		const charset = /charset=([\w-]+)/i.exec(contentType)?.[1] ?? "utf-8";
-		let decoder: TextDecoder;
-		try {
-			decoder = new TextDecoder(charset);
-		} catch {
-			decoder = new TextDecoder("utf-8");
-		}
-		return {
-			finalUrl: current.toString(),
-			contentType,
-			html: decoder.decode(Buffer.concat(chunks)),
-		};
+		return { res, finalUrl: current.toString() };
 	}
 	throw new Error("Too many redirects.");
+}
+
+/** Read a body up to `max` bytes; `cut` says whether to stop there or give up. */
+async function readCapped(
+	res: Response,
+	max: number,
+	overflow: "cut" | "refuse",
+): Promise<Buffer | null> {
+	const reader = res.body?.getReader();
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	while (reader) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		chunks.push(value);
+		total += value.byteLength;
+		if (total >= max) {
+			await reader.cancel();
+			if (overflow === "refuse") return null;
+			break;
+		}
+	}
+	return Buffer.concat(chunks);
+}
+
+/** GET a page: redirects checked, a timeout, and a size cap. */
+export async function fetchPage(url: string): Promise<FetchedPage> {
+	const { res, finalUrl } = await guardedFetch(
+		url,
+		"text/html,application/xhtml+xml;q=0.9,*/*;q=0.5",
+	);
+	const contentType = res.headers.get("content-type") ?? "";
+	if (!/html|xml/i.test(contentType)) {
+		await res.body?.cancel();
+		return { finalUrl, contentType, html: null };
+	}
+	// Pages bigger than MAX_BYTES are cut, not refused.
+	const bytes = (await readCapped(res, MAX_BYTES, "cut")) as Buffer;
+	const charset = /charset=([\w-]+)/i.exec(contentType)?.[1] ?? "utf-8";
+	let decoder: TextDecoder;
+	try {
+		decoder = new TextDecoder(charset);
+	} catch {
+		decoder = new TextDecoder("utf-8");
+	}
+	return { finalUrl, contentType, html: decoder.decode(bytes) };
+}
+
+/** Picture types kept, by what their bytes start with (never by what the site says). */
+const IMAGE_SIGNATURES: {
+	ext: string;
+	mime: string;
+	test: (b: Buffer) => boolean;
+}[] = [
+	{
+		ext: "jpg",
+		mime: "image/jpeg",
+		test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+	},
+	{
+		ext: "png",
+		mime: "image/png",
+		test: (b) =>
+			b
+				.subarray(0, 8)
+				.equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+	},
+	{
+		ext: "gif",
+		mime: "image/gif",
+		test: (b) => b.subarray(0, 4).toString("latin1") === "GIF8",
+	},
+	{
+		ext: "webp",
+		mime: "image/webp",
+		test: (b) =>
+			b.subarray(0, 4).toString("latin1") === "RIFF" &&
+			b.subarray(8, 12).toString("latin1") === "WEBP",
+	},
+	{
+		ext: "avif",
+		mime: "image/avif",
+		test: (b) => b.subarray(4, 12).toString("latin1").startsWith("ftypavi"),
+	},
+];
+
+export function imageType(bytes: Buffer): { ext: string; mime: string } | null {
+	const hit = IMAGE_SIGNATURES.find((s) => bytes.length > 12 && s.test(bytes));
+	return hit ? { ext: hit.ext, mime: hit.mime } : null;
+}
+
+export const imageMime = (ext: string): string =>
+	IMAGE_SIGNATURES.find((s) => s.ext === ext)?.mime ??
+	"application/octet-stream";
+
+/**
+ * A page's preview picture. Only real raster images are kept (no SVG, which
+ * could carry script), and only up to `max` bytes.
+ */
+export async function fetchImage(
+	url: string,
+	max: number,
+): Promise<{ bytes: Buffer; ext: string } | null> {
+	const { res } = await guardedFetch(
+		url,
+		"image/avif,image/webp,image/*;q=0.8",
+	);
+	const bytes = await readCapped(res, max, "refuse");
+	if (!bytes) return null;
+	const type = imageType(bytes);
+	return type ? { bytes, ext: type.ext } : null;
+}
+
+// ------------------------------------------------------------------- kind
+
+export const KINDS = [
+	"video",
+	"music",
+	"film",
+	"book",
+	"article",
+	"code",
+	"pdf",
+	"site",
+] as const;
+export type Kind = (typeof KINDS)[number];
+
+/**
+ * What a link is, from its address first (the big sites are unambiguous),
+ * then the page's og:type, then the response type. Anything else is a site.
+ */
+export function kindOf(
+	url: string,
+	ogType?: string | null,
+	contentType?: string | null,
+): Kind {
+	let u: URL;
+	try {
+		u = new URL(url);
+	} catch {
+		return "site";
+	}
+	const host = u.hostname.replace(/^(www|m)\./, "");
+	const path = u.pathname;
+	if (/pdf/i.test(contentType ?? "") || /\.pdf$/i.test(path)) return "pdf";
+	if (host === "music.youtube.com") return "music";
+	if (
+		(host === "youtube.com" && /^\/(watch|shorts|live|embed)/.test(path)) ||
+		host === "youtu.be" ||
+		(host === "vimeo.com" && /^\/\d/.test(path)) ||
+		host === "tiktok.com" ||
+		host === "twitch.tv"
+	)
+		return "video";
+	if (
+		(host === "open.spotify.com" &&
+			/^\/(intl-\w+\/)?(album|track|playlist|artist|episode|show)/.test(
+				path,
+			)) ||
+		host === "music.apple.com" ||
+		host === "podcasts.apple.com" ||
+		host.endsWith("bandcamp.com") ||
+		host === "soundcloud.com" ||
+		host === "audiomack.com" ||
+		host === "deezer.com" ||
+		host === "tidal.com"
+	)
+		return "music";
+	if (
+		(host === "imdb.com" && path.startsWith("/title/")) ||
+		(host === "letterboxd.com" && path.startsWith("/film/")) ||
+		(host === "themoviedb.org" && /^\/(movie|tv)\//.test(path)) ||
+		host === "tv.apple.com" ||
+		(host === "netflix.com" && path.includes("/title/"))
+	)
+		return "film";
+	if (
+		(host === "goodreads.com" && path.startsWith("/book/")) ||
+		(host === "openlibrary.org" && /^\/(works|books)\//.test(path)) ||
+		host === "books.apple.com" ||
+		host === "books.google.com" ||
+		(host === "amazon.com" && /\/dp\//.test(path) && /book/i.test(ogType ?? ""))
+	)
+		return "book";
+	if (
+		(host === "github.com" ||
+			host === "gitlab.com" ||
+			host === "codeberg.org") &&
+		path.split("/").filter(Boolean).length >= 2
+	)
+		return "code";
+	if (
+		host === "npmjs.com" ||
+		host === "jsr.io" ||
+		host === "crates.io" ||
+		host === "pypi.org"
+	)
+		return "code";
+	const og = (ogType ?? "").toLowerCase();
+	if (
+		og.startsWith("video.movie") ||
+		og.startsWith("video.tv_show") ||
+		og === "video.episode"
+	)
+		return "film";
+	if (og.startsWith("video")) return "video";
+	if (og.startsWith("music")) return "music";
+	if (og === "book" || og.startsWith("books")) return "book";
+	if (og === "article") return "article";
+	return "site";
 }
 
 // ------------------------------------------------------------------ parse
@@ -229,6 +415,9 @@ export interface PageInfo {
 	title: string | null;
 	description: string | null;
 	icon: string | null;
+	/** The page's preview picture (og:image), absolute. */
+	image: string | null;
+	ogType: string | null;
 	content: string | null;
 }
 
@@ -286,5 +475,27 @@ export function parsePage(html: string, pageUrl: string): PageInfo {
 		try {
 			icon = new URL("/favicon.ico", pageUrl).toString();
 		} catch {}
-	return { title, description, icon, content: readableText(html) };
+	let image: string | null = null;
+	const rawImage = meta(head, [
+		"og:image:secure_url",
+		"og:image",
+		"og:image:url",
+		"twitter:image",
+		"twitter:image:src",
+	]);
+	if (rawImage)
+		try {
+			const u = new URL(rawImage, pageUrl);
+			if (u.protocol === "http:" || u.protocol === "https:")
+				image = u.toString();
+		} catch {}
+	const ogType = meta(head, ["og:type"]);
+	return {
+		title,
+		description,
+		icon,
+		image,
+		ogType,
+		content: readableText(html),
+	};
 }

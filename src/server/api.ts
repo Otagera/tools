@@ -18,14 +18,17 @@
  *   GET    /api/push/key | POST /api/push/subscribe | /unsubscribe | /test
  *   GET    /api/tokens | POST /api/tokens {name, device} | DELETE /api/tokens/:id   (browser only)
  *   GET    /api/oauth/grants | DELETE /api/oauth/grants/:id    apps connected over OAuth (browser only)
- *   GET    /api/links?q=&tag=&site=&limit=&offset=    search (newest first without q)
+ *   GET    /api/links?q=&tag=&site=&kind=&limit=&offset=    search (newest first without q)
  *   POST   /api/links            {url, title?, note?, tags?}  -> {link, existed}
  *   POST   /api/links/import     {links: [{url, title?, tags?, addedAt?}]}
- *   GET    /api/links/tags
+ *   GET    /api/links/tags | GET /api/links/kinds
+ *   GET    /api/links/:id/image             the saved preview picture
  *   GET    /api/links/:id | PATCH {title?, note?, tags?} | DELETE
  *   POST   /api/links/:id/refetch
  */
 
+import { readFile } from "node:fs/promises";
+import { extname } from "node:path";
 import { defineEventHandler } from "h3";
 import {
 	bearer,
@@ -53,13 +56,16 @@ import {
 	onDropEvent,
 	setPinned,
 } from "./drop/store.ts";
+import { imageMime } from "./links/page.ts";
 import {
 	deleteLink,
 	enqueueFetch,
 	getLink,
 	importLinks,
+	kindCounts,
 	LinkError,
 	linkCount,
+	linkImagePath,
 	saveLink,
 	searchLinks,
 	tagCounts,
@@ -305,6 +311,7 @@ async function route(req: Request): Promise<Response> {
 					q: p.get("q") ?? undefined,
 					tag: p.get("tag") ?? undefined,
 					site: p.get("site") ?? undefined,
+					kind: p.get("kind") ?? undefined,
 					limit: Number(p.get("limit")) || undefined,
 					offset: Number(p.get("offset")) || undefined,
 				}),
@@ -341,6 +348,20 @@ async function route(req: Request): Promise<Response> {
 			return json(importLinks(b.links, device));
 		}
 		if (id === "tags" && m === "GET") return json(tagCounts());
+		if (id === "kinds" && m === "GET") return json(kindCounts());
+		if (id && parts[2] === "image" && m === "GET") {
+			const path = linkImagePath(id);
+			if (!path) return json({ error: "No picture." }, 404);
+			return new Response(await readFile(path), {
+				headers: {
+					"Content-Type": imageMime(extname(path).slice(1)),
+					// The file name is in the address and changes with the picture.
+					"Cache-Control": "private, max-age=31536000, immutable",
+					"X-Content-Type-Options": "nosniff",
+					"Content-Security-Policy": "default-src 'none'; sandbox",
+				},
+			});
+		}
 		if (id && !parts[2]) {
 			if (m === "GET") {
 				const link = getLink(id);

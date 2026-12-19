@@ -4,10 +4,22 @@
  * icon and searchable text when it arrives.
  */
 
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { config } from "../config.ts";
 import { getDb } from "../db/index.ts";
 import { emit, newId } from "../drop/store.ts";
 import { createLogger } from "../log.ts";
-import { fetchPage, normalizeUrl, parsePage, siteOf } from "./page.ts";
+import {
+	fetchImage,
+	fetchPage,
+	KINDS,
+	type Kind,
+	kindOf,
+	normalizeUrl,
+	parsePage,
+	siteOf,
+} from "./page.ts";
 
 const log = createLogger("links");
 
@@ -18,6 +30,10 @@ export interface Link {
 	description: string | null;
 	site: string;
 	icon: string | null;
+	/** What it is; null until the page has been looked at. */
+	kind: Kind | null;
+	/** The saved preview picture's address in this app, or null. */
+	image: string | null;
 	note: string | null;
 	tags: string[];
 	fetchStatus: "pending" | "ok" | "failed";
@@ -36,6 +52,8 @@ interface Row {
 	description: string | null;
 	site: string;
 	icon: string | null;
+	kind: string | null;
+	image: string | null;
 	note: string | null;
 	tags: string;
 	fetch_status: Link["fetchStatus"];
@@ -47,7 +65,7 @@ interface Row {
 }
 
 const COLS =
-	"l.id, l.url, l.title, l.description, l.site, l.icon, l.note, l.tags, l.fetch_status, l.fetch_error, l.device, l.created_at, l.updated_at";
+	"l.id, l.url, l.title, l.description, l.site, l.icon, l.kind, l.image, l.note, l.tags, l.fetch_status, l.fetch_error, l.device, l.created_at, l.updated_at";
 
 const toLink = (r: Row): Link => ({
 	id: r.id,
@@ -56,6 +74,11 @@ const toLink = (r: Row): Link => ({
 	description: r.description,
 	site: r.site,
 	icon: r.icon,
+	kind: (KINDS as readonly string[]).includes(r.kind ?? "")
+		? (r.kind as Kind)
+		: null,
+	// The file name changes when the picture does, so the address can be cached.
+	image: r.image ? `/api/links/${r.id}/image?v=${r.image}` : null,
 	note: r.note,
 	tags: r.tags.split(",").filter(Boolean),
 	fetchStatus: r.fetch_status,
@@ -136,6 +159,7 @@ export function searchLinks(opts: {
 	q?: string;
 	tag?: string;
 	site?: string;
+	kind?: string;
 	limit?: number;
 	offset?: number;
 }): { links: Link[]; more: boolean } {
@@ -151,6 +175,10 @@ export function searchLinks(opts: {
 	if (opts.site) {
 		where.push("(l.site = ? OR l.site LIKE ?)");
 		args.push(opts.site, `%.${opts.site}`);
+	}
+	if (opts.kind && (KINDS as readonly string[]).includes(opts.kind)) {
+		where.push("l.kind = ?");
+		args.push(opts.kind);
 	}
 	let sql: string;
 	if (fts) {
@@ -181,6 +209,30 @@ export function tagCounts(): { tag: string; count: number }[] {
 	return [...counts]
 		.map(([tag, count]) => ({ tag, count }))
 		.sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+}
+
+/** How many links of each kind, most first. Links not yet looked at are left out. */
+export function kindCounts(): { kind: Kind; count: number }[] {
+	return getDb()
+		.prepare(
+			"SELECT kind, COUNT(*) AS count FROM link WHERE kind IS NOT NULL GROUP BY kind ORDER BY count DESC, kind",
+		)
+		.all()
+		.map((r) => ({ kind: r.kind as Kind, count: Number(r.count) }));
+}
+
+/** Where a link's picture lives on disk, if it has one. */
+export function linkImagePath(id: string): string | null {
+	const r = getDb().prepare("SELECT image FROM link WHERE id = ?").get(id) as
+		| { image: string | null }
+		| undefined;
+	if (!r?.image) return null;
+	const path = join(config.linkImagesDir, r.image);
+	return existsSync(path) ? path : null;
+}
+
+function removeImageFile(name: string | null | undefined): void {
+	if (name) rmSync(join(config.linkImagesDir, name), { force: true });
 }
 
 export function linkCount(): number {
@@ -281,7 +333,11 @@ export function updateLink(
 }
 
 export function deleteLink(id: string): void {
+	const r = getDb().prepare("SELECT image FROM link WHERE id = ?").get(id) as
+		| { image: string | null }
+		| undefined;
 	getDb().prepare("DELETE FROM link WHERE id = ?").run(id);
+	removeImageFile(r?.image);
 	changed(id);
 }
 
@@ -350,9 +406,10 @@ export async function fetchLink(id: string): Promise<void> {
 			// A PDF, an image, a download: nothing to read, but it's not a failure.
 			getDb()
 				.prepare(
-					"UPDATE link SET fetch_status = 'ok', fetch_error = NULL, title = COALESCE(title, ?), updated_at = ? WHERE id = ?",
+					"UPDATE link SET fetch_status = 'ok', fetch_error = NULL, kind = ?, title = COALESCE(title, ?), updated_at = ? WHERE id = ?",
 				)
 				.run(
+					kindOf(page.finalUrl, null, page.contentType),
 					decodeURIComponent(
 						new URL(page.finalUrl).pathname.split("/").pop() || link.site,
 					),
@@ -363,11 +420,20 @@ export async function fetchLink(id: string): Promise<void> {
 			const info = parsePage(page.html, page.finalUrl);
 			getDb()
 				.prepare(
-					`UPDATE link SET fetch_status = 'ok', fetch_error = NULL,
+					`UPDATE link SET fetch_status = 'ok', fetch_error = NULL, kind = ?,
 					 title = COALESCE(title, ?), description = ?, icon = ?, content = ?, updated_at = ?
 					 WHERE id = ?`,
 				)
-				.run(info.title, info.description, info.icon, info.content, now(), id);
+				.run(
+					kindOf(link.url, info.ogType, page.contentType),
+					info.title,
+					info.description,
+					info.icon,
+					info.content,
+					now(),
+					id,
+				);
+			if (info.image) await saveImage(id, info.image);
 		}
 	} catch (error) {
 		const msg =
@@ -378,9 +444,9 @@ export async function fetchLink(id: string): Promise<void> {
 				: String(error);
 		getDb()
 			.prepare(
-				"UPDATE link SET fetch_status = 'failed', fetch_error = ?, updated_at = ? WHERE id = ?",
+				"UPDATE link SET fetch_status = 'failed', fetch_error = ?, kind = COALESCE(kind, ?), updated_at = ? WHERE id = ?",
 			)
-			.run(msg.slice(0, 200), now(), id);
+			.run(msg.slice(0, 200), kindOf(link.url), now(), id);
 		log.info("LINK_FETCH_FAILED", {
 			site: link.site,
 			reason: msg.slice(0, 80),
@@ -389,11 +455,47 @@ export async function fetchLink(id: string): Promise<void> {
 	changed(id);
 }
 
-/** After a restart: anything still pending goes back in the queue. */
+/**
+ * Keep a copy of the page's preview picture, so it shows even after the site
+ * changes or goes. A picture that can't be fetched leaves any old one alone.
+ */
+async function saveImage(id: string, url: string): Promise<void> {
+	const cur = getDb()
+		.prepare("SELECT image, image_url FROM link WHERE id = ?")
+		.get(id) as { image: string | null; image_url: string | null } | undefined;
+	if (!cur) return;
+	if (
+		cur.image &&
+		cur.image_url === url &&
+		existsSync(join(config.linkImagesDir, cur.image))
+	)
+		return;
+	try {
+		const img = await fetchImage(url, config.linkImageMaxBytes);
+		if (!img) return;
+		mkdirSync(config.linkImagesDir, { recursive: true });
+		// A new name each time, so browsers holding the old one fetch the new.
+		const name = `${id}-${Date.now().toString(36)}.${img.ext}`;
+		writeFileSync(join(config.linkImagesDir, name), img.bytes);
+		getDb()
+			.prepare("UPDATE link SET image = ?, image_url = ? WHERE id = ?")
+			.run(name, url, id);
+		if (cur.image && cur.image !== name) removeImageFile(cur.image);
+	} catch (error) {
+		log.info("LINK_IMAGE_FAILED", {
+			reason: error instanceof Error ? error.message.slice(0, 80) : "unknown",
+		});
+	}
+}
+
+/** After a restart: anything still pending, or never classified, goes back in the queue. */
 export function resumePendingFetches(): number {
 	const ids = (
 		getDb()
-			.prepare("SELECT id FROM link WHERE fetch_status = 'pending' ORDER BY id")
+			// Pending, or saved before kinds and pictures existed (looked at once).
+			.prepare(
+				"SELECT id FROM link WHERE fetch_status = 'pending' OR kind IS NULL ORDER BY id DESC",
+			)
 			.all() as {
 			id: string;
 		}[]

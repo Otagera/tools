@@ -180,4 +180,16 @@ export const migrations: Array<{
 		CREATE INDEX oauth_grant_prev ON oauth_grant (prev_refresh_hash);
 		`,
 	},
+	{
+		name: "004_link_media",
+		sql: `
+		-- What a link is (video, music, film, book, article, code, pdf, site)
+		-- and its preview picture. kind NULL means "not looked at since this
+		-- migration": those links are fetched again once, which fills both in.
+		ALTER TABLE link ADD COLUMN kind TEXT;
+		ALTER TABLE link ADD COLUMN image TEXT;      -- file name under linkImagesDir
+		ALTER TABLE link ADD COLUMN image_url TEXT;  -- where the picture came from
+		CREATE INDEX link_kind ON link (kind);
+		`,
+	},
 ];

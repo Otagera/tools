@@ -7,6 +7,8 @@ import {
 	useRouterState,
 } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { ToolIcon } from "../components/icons.tsx";
+import { LinksFilters } from "../components/LinksFilters.tsx";
 import { ThemeToggle } from "../components/ThemeToggle.tsx";
 import appCss from "../styles.css?url";
 
@@ -23,7 +25,16 @@ export const Route = createRootRoute({
 			},
 			{ title: "Tools" },
 			{ name: "description", content: "Small personal utilities" },
-			{ name: "theme-color", content: "#4553c9" },
+			{
+				name: "theme-color",
+				content: "#f4f5f7",
+				media: "(prefers-color-scheme: light)",
+			},
+			{
+				name: "theme-color",
+				content: "#16181c",
+				media: "(prefers-color-scheme: dark)",
+			},
 			{ name: "apple-mobile-web-app-title", content: "Tools" },
 			{ name: "apple-mobile-web-app-capable", content: "yes" },
 			{ name: "robots", content: "noindex, nofollow" },
@@ -32,16 +43,6 @@ export const Route = createRootRoute({
 			{ rel: "manifest", href: "/manifest.webmanifest" },
 			{ rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
 			{ rel: "apple-touch-icon", href: "/icon-192.png" },
-			{ rel: "preconnect", href: "https://fonts.googleapis.com" },
-			{
-				rel: "preconnect",
-				href: "https://fonts.gstatic.com",
-				crossOrigin: "anonymous",
-			},
-			{
-				rel: "stylesheet",
-				href: "https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap",
-			},
 			{ rel: "stylesheet", href: appCss },
 		],
 	}),
@@ -68,10 +69,10 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 }
 
 const NAV = [
-	{ to: "/", label: "Home" },
-	{ to: "/drop", label: "Drop" },
-	{ to: "/links", label: "Links" },
-	{ to: "/settings", label: "Settings" },
+	{ to: "/", label: "Home", icon: "home" },
+	{ to: "/drop", label: "Drop", icon: "drop" },
+	{ to: "/links", label: "Links", icon: "links" },
+	{ to: "/settings", label: "Settings", icon: "settings" },
 ] as const;
 
 function Layout() {
@@ -82,7 +83,7 @@ function Layout() {
 			navigator.serviceWorker.register("/sw.js").catch(() => {});
 	}, []);
 
-	// Sign-in and the bookmark-bar popup get no header or tabs.
+	// Sign-in and the bookmark-bar popup get no sidebar or tabs.
 	if (path === "/login" || path === "/links/save") {
 		return (
 			<div className="px-4">
@@ -91,37 +92,43 @@ function Layout() {
 		);
 	}
 	return (
-		<div className="mx-auto max-w-3xl px-4 pb-28 sm:px-6 sm:pb-16">
-			<header className="flex items-center gap-x-6 py-4">
+		<div className="shell">
+			<aside className="sidebar" aria-label="Tools">
 				<Link
 					to="/"
-					className="pen text-[26px] leading-none"
-					style={{ color: "var(--text)" }}
+					className="serif px-2.5 pb-4 text-[26px] font-bold"
+					style={{ color: "var(--text)", textDecoration: "none" }}
 				>
 					Tools
 				</Link>
-				<nav className="hidden gap-1 sm:flex">
+				<nav aria-label="Main" className="flex flex-col gap-0.5">
 					{NAV.map((n) => (
 						<Link
 							key={n.to}
 							to={n.to}
-							className="nav-link whitespace-nowrap"
-							activeOptions={{ exact: n.to === "/" }}
+							className="side-item"
+							activeOptions={{ exact: n.to === "/", includeSearch: false }}
 						>
+							<ToolIcon name={n.icon} />
 							{n.label}
 						</Link>
 					))}
 				</nav>
-				<div className="ml-auto flex items-center gap-2">
+				{path.startsWith("/links") && <LinksFilters />}
+				<div className="mt-auto flex items-center gap-2 px-2.5 pt-6">
 					<ThemeToggle />
 				</div>
-			</header>
-			<main>
+			</aside>
+			<main className="min-w-0 pb-28 min-[60rem]:pb-0">
 				<Outlet />
 			</main>
-			<nav className="tabbar sm:hidden" aria-label="Main">
+			<nav className="tabbar" aria-label="Main">
 				{NAV.map((n) => (
-					<Link key={n.to} to={n.to} activeOptions={{ exact: n.to === "/" }}>
+					<Link
+						key={n.to}
+						to={n.to}
+						activeOptions={{ exact: n.to === "/", includeSearch: false }}
+					>
 						<NavIcon name={n.label} />
 						{n.label}
 					</Link>

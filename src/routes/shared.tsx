@@ -1,7 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Icon } from "../components/icons.tsx";
 import { api } from "../lib/drop.ts";
-import { firstUrl, type Link } from "../lib/links.ts";
+import { firstUrl, type Link, tagColor } from "../lib/links.ts";
 
 /**
  * Where a shared link lands (sw.js sends link shares here; files and plain
@@ -29,6 +30,13 @@ function SharedPage() {
 		.join("\n")
 		.trim();
 	const [note, setNote] = useState("");
+	const [tags, setTags] = useState<string[]>([]);
+	const [chosen, setChosen] = useState<string[]>([]);
+	useEffect(() => {
+		api<{ tag: string }[]>("/api/links/tags")
+			.then((r) => setTags(r.slice(0, 10).map((t) => t.tag)))
+			.catch(() => {});
+	}, []);
 	const [busy, setBusy] = useState<"drop" | "link" | null>(null);
 	const [error, setError] = useState<string | null>(null);
 
@@ -53,7 +61,7 @@ function SharedPage() {
 		try {
 			const r = await api<{ link: Link; existed: boolean }>("/api/links", {
 				method: "POST",
-				json: { url: link, title: title || null, note },
+				json: { url: link, title: title || null, note, tags: chosen },
 			});
 			navigate({
 				to: "/links",
@@ -77,19 +85,80 @@ function SharedPage() {
 		);
 	}
 
+	let site = "";
+	try {
+		site = new URL(link).hostname.replace(/^www\./, "");
+	} catch {}
+
 	return (
-		<div className="mx-auto max-w-md space-y-4 pt-4">
-			<section className="panel space-y-2 p-4">
-				{title && <div className="text-[16px] font-semibold">{title}</div>}
-				<div className="break-all text-[13px] muted">{link}</div>
+		<div className="mx-auto flex max-w-md flex-col gap-5 px-5 pt-6 pb-10">
+			<h1 className="page-title">Shared with Tools</h1>
+			<section
+				className="flex items-center gap-4 rounded-2xl p-4"
+				style={{ background: "var(--accent-soft)" }}
+			>
+				<span
+					aria-hidden="true"
+					className="grid h-14 w-14 shrink-0 place-items-center rounded-xl"
+					style={{
+						background: "var(--card)",
+						color: "var(--accent-text)",
+						transform: "rotate(-5deg)",
+						boxShadow: "var(--shadow)",
+					}}
+				>
+					<Icon name="links" size={24} />
+				</span>
+				<div className="min-w-0">
+					<div className="label" style={{ color: "var(--accent-text)" }}>
+						New link
+					</div>
+					<div className="one-line mt-0.5 text-[16px] font-semibold">
+						{title || site || link}
+					</div>
+					<div className="one-line tnum text-[12px] faint">{site || link}</div>
+				</div>
 			</section>
-			<input
-				className="field h-11 w-full px-3 text-[15px]"
-				placeholder="Add a note (optional)"
-				value={note}
-				onChange={(e) => setNote(e.target.value)}
-			/>
-			<div className="grid grid-cols-2 gap-3">
+
+			<label className="flex flex-col gap-1.5">
+				<span className="label">Note</span>
+				<input
+					className="field h-12 w-full px-3.5 text-[15px]"
+					placeholder="Why you saved it (optional)"
+					value={note}
+					onChange={(e) => setNote(e.target.value)}
+				/>
+			</label>
+
+			{tags.length > 0 && (
+				<div className="flex flex-col gap-2">
+					<span className="label">Tags</span>
+					<div className="flex flex-wrap gap-2">
+						{tags.map((t) => {
+							const on = chosen.includes(t);
+							return (
+								<button
+									key={t}
+									type="button"
+									className="chip"
+									style={{ minHeight: 36, fontSize: 13.5 }}
+									aria-pressed={on}
+									onClick={() =>
+										setChosen((c) =>
+											on ? c.filter((x) => x !== t) : [...c, t],
+										)
+									}
+								>
+									<span className="dot" style={{ background: tagColor(t) }} />
+									{t}
+								</button>
+							);
+						})}
+					</div>
+				</div>
+			)}
+
+			<div className="grid grid-cols-[1fr_1.4fr] gap-3 pt-1">
 				<button
 					type="button"
 					className="btn h-14 text-[15px]"
@@ -108,7 +177,7 @@ function SharedPage() {
 				</button>
 			</div>
 			{error && (
-				<p className="text-[13px]" style={{ color: "var(--drawably-error)" }}>
+				<p className="text-[13px]" style={{ color: "var(--error)" }}>
 					{error}
 				</p>
 			)}

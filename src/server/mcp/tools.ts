@@ -15,6 +15,7 @@ import * as z from "zod";
 import { DropError, readFileBytes } from "../drop/files.ts";
 import { notifyNewItem } from "../drop/notify.ts";
 import { addText, type DropItem, getItem, listItems } from "../drop/store.ts";
+import { KINDS } from "../links/page.ts";
 import {
 	getLink,
 	getLinkContent,
@@ -105,6 +106,10 @@ export function createMcpServer(ctx: {
 				q: z.string().optional().describe("Words to search for"),
 				tag: z.string().optional(),
 				site: z.string().optional().describe("e.g. github.com"),
+				kind: z
+					.enum(KINDS)
+					.optional()
+					.describe("Only links of this kind, worked out from the page"),
 				limit: z.number().int().min(1).max(50).optional(),
 				offset: z.number().int().min(0).optional(),
 			},
@@ -119,6 +124,7 @@ export function createMcpServer(ctx: {
 						url: l.url,
 						title: l.title,
 						site: l.site,
+						kind: l.kind ?? undefined,
 						description: l.description,
 						note: l.note,
 						tags: l.tags,

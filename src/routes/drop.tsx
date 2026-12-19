@@ -203,7 +203,7 @@ function DropPage() {
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: the whole page is a file drop zone; the Files button is the accessible path
 		<div
-			className="space-y-5"
+			className="mx-auto flex max-w-3xl flex-col gap-5 px-4 pt-6 pb-10 min-[60rem]:px-10 min-[60rem]:pt-10"
 			onDragOver={(e) => {
 				e.preventDefault();
 				setDragging(true);
@@ -218,19 +218,23 @@ function DropPage() {
 				if (files.length) send(files);
 			}}
 		>
+			<header className="flex items-baseline justify-between px-1">
+				<h1 className="page-title">Drop</h1>
+				<span className="label">Phone ⇄ Mac</span>
+			</header>
 			<section
-				className="panel p-4"
+				className="panel p-3"
 				style={
 					dragging
 						? {
-								boxShadow: "0 0 0 2px var(--accent)",
+								boxShadow: "0 0 0 2px var(--ring)",
 								borderColor: "transparent",
 							}
 						: undefined
 				}
 			>
 				<textarea
-					className="field block min-h-[84px] w-full resize-y px-3 py-2 text-[15px]"
+					className="field block min-h-[76px] w-full resize-y px-3 py-2 text-[15px]"
 					placeholder={
 						dragging ? "Drop files to send" : "Type or paste text, a link…"
 					}
@@ -332,7 +336,7 @@ function DropPage() {
 				)}
 			</section>
 
-			<section className="space-y-3">
+			<section className="flex flex-col gap-3">
 				{loaded && items.length === 0 && (
 					<p className="py-8 text-center text-[14px] muted">
 						Nothing here yet. On Android, share anything to Tools; on the Mac,
@@ -373,6 +377,7 @@ function ItemCard({ item, me }: { item: DropItem; me?: string }) {
 	const url = soleUrl(item.text);
 	const link = item.kind === "text" ? firstUrl(item.text) : null;
 	const fileUrl = `/api/items/${item.id}/file`;
+	const mine = Boolean(me) && item.device === me;
 
 	async function copy() {
 		await navigator.clipboard.writeText(item.text ?? "");
@@ -402,15 +407,25 @@ function ItemCard({ item, me }: { item: DropItem; me?: string }) {
 	return (
 		<article
 			id={item.id}
-			className="panel p-4"
-			style={highlighted ? { boxShadow: "0 0 0 2px var(--accent)" } : undefined}
+			className="max-w-[min(88%,560px)] p-3.5"
+			style={{
+				alignSelf: mine ? "flex-end" : "flex-start",
+				background: mine
+					? "color-mix(in srgb, var(--t-drop) 13%, var(--card))"
+					: "var(--card)",
+				borderRadius: 18,
+				[mine ? "borderBottomRightRadius" : "borderBottomLeftRadius"]: 6,
+				boxShadow: highlighted
+					? "0 0 0 2px var(--ring)"
+					: "0 0 0 1px var(--hairline)",
+			}}
 		>
-			<div className="mb-2 flex flex-wrap items-center gap-2 text-[12px]">
-				<span className={item.device === me ? "chip" : "chip chip-accent"}>
-					{item.device}
+			<div className="mb-1.5 flex flex-wrap items-center gap-2 text-[12px] faint">
+				<span className="font-semibold" style={{ color: "var(--text-2)" }}>
+					{mine ? "You" : item.device}
 				</span>
-				<span className="faint">{timeAgo(item.createdAt)}</span>
-				{item.pinned && <span className="chip">Pinned</span>}
+				<span>{timeAgo(item.createdAt)}</span>
+				{item.pinned && <span className="label">Pinned</span>}
 				{item.kind === "file" && (
 					<span className="faint">
 						{item.expiredAt
@@ -460,7 +475,7 @@ function ItemCard({ item, me }: { item: DropItem; me?: string }) {
 								target="_blank"
 								rel="noreferrer"
 								className="underline"
-								style={{ color: "var(--accent)" }}
+								style={{ color: "var(--accent-text)" }}
 							>
 								{p.text}
 							</a>
@@ -472,11 +487,11 @@ function ItemCard({ item, me }: { item: DropItem; me?: string }) {
 				</p>
 			)}
 
-			<div className="mt-3 flex flex-wrap gap-2">
+			<div className="-mb-1 mt-2 -ml-2 flex flex-wrap gap-1">
 				{item.kind === "text" && (
 					<button
 						type="button"
-						className="btn px-3 py-1.5 text-[13px]"
+						className="btn btn-quiet px-2.5 py-1.5 text-[13px]"
 						onClick={copy}
 					>
 						{copied ? "Copied" : "Copy"}
@@ -487,7 +502,7 @@ function ItemCard({ item, me }: { item: DropItem; me?: string }) {
 						href={url}
 						target="_blank"
 						rel="noreferrer"
-						className="btn px-3 py-1.5 text-[13px]"
+						className="btn btn-quiet px-2.5 py-1.5 text-[13px]"
 					>
 						Open
 					</a>
@@ -497,7 +512,7 @@ function ItemCard({ item, me }: { item: DropItem; me?: string }) {
 					<a
 						href={fileUrl}
 						download={item.name ?? true}
-						className="btn px-3 py-1.5 text-[13px]"
+						className="btn btn-quiet px-2.5 py-1.5 text-[13px]"
 					>
 						Download
 					</a>
@@ -505,7 +520,7 @@ function ItemCard({ item, me }: { item: DropItem; me?: string }) {
 				{available && (
 					<button
 						type="button"
-						className="btn px-3 py-1.5 text-[13px]"
+						className="btn btn-quiet px-2.5 py-1.5 text-[13px]"
 						disabled={busy}
 						onClick={pin}
 						title={
@@ -519,7 +534,7 @@ function ItemCard({ item, me }: { item: DropItem; me?: string }) {
 				)}
 				<button
 					type="button"
-					className="btn ml-auto px-3 py-1.5 text-[13px]"
+					className="btn btn-quiet btn-danger ml-auto px-2.5 py-1.5 text-[13px]"
 					disabled={busy}
 					onClick={remove}
 				>
@@ -538,7 +553,7 @@ function SaveLinkButton({ url }: { url: string }) {
 	return (
 		<button
 			type="button"
-			className="btn px-3 py-1.5 text-[13px]"
+			className="btn btn-quiet px-2.5 py-1.5 text-[13px]"
 			disabled={state === "saving" || state === "saved"}
 			onClick={async () => {
 				setState("saving");

@@ -1,108 +1,112 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { AppGlyphIcon, ToolIcon } from "../components/icons.tsx";
 import { APPS } from "../lib/apps.ts";
-import { api, type DropItem, soleUrl, timeAgo } from "../lib/drop.ts";
+import { api, type DropItem, timeAgo } from "../lib/drop.ts";
+import type { Link as SavedLink } from "../lib/links.ts";
 
 export const Route = createFileRoute("/")({ component: Home });
 
-/** Tools that live in this app. New ones get a line here and a route. */
-const TOOLS = [
-	{
-		to: "/drop",
-		name: "Drop",
-		what: "Send text, links and files between your phone and Mac.",
-	},
-	{
-		to: "/links",
-		name: "Links",
-		what: "Save pages and find them again by what they said.",
-	},
-] as const;
+const DAYS = "Sun Mon Tue Wed Thu Fri Sat".split(" ");
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 
-function Home() {
-	const [latest, setLatest] = useState<DropItem | null>(null);
-	const [copied, setCopied] = useState(false);
+/** What each tool's tile says: one current line, so the tile is worth a look. */
+function useTileLines() {
+	const [drop, setDrop] = useState<string | null>(null);
+	const [links, setLinks] = useState<string | null>(null);
 
 	useEffect(() => {
 		api<{ items: DropItem[] }>("/api/items?limit=1")
-			.then((r) => setLatest(r.items[0] ?? null))
+			.then((r) => {
+				const it = r.items[0];
+				if (!it) return setDrop("Nothing yet");
+				const what =
+					it.kind === "file"
+						? "A file"
+						: /^https?:\/\/\S+$/.test((it.text ?? "").trim())
+							? "A link"
+							: "Text";
+				setDrop(`${what} from ${it.device} · ${timeAgo(it.createdAt)}`);
+			})
+			.catch(() => {});
+		api<{ links: SavedLink[]; total: number }>("/api/links?limit=50")
+			.then((r) => {
+				const today = new Date().toDateString();
+				const n = r.links.filter(
+					(l) => new Date(l.createdAt).toDateString() === today,
+				).length;
+				setLinks(
+					n
+						? `${n} saved today`
+						: r.total
+							? `${r.total} saved`
+							: "Save your first",
+				);
+			})
 			.catch(() => {});
 	}, []);
 
+	return { drop, links };
+}
+
+function Home() {
+	const lines = useTileLines();
+	const [today, setToday] = useState("");
+	useEffect(() => {
+		const d = new Date();
+		setToday(`${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`);
+	}, []);
+
+	const tools = [
+		{ to: "/drop", name: "Drop", icon: "drop", line: lines.drop },
+		{ to: "/links", name: "Links", icon: "links", line: lines.links },
+	] as const;
+
 	return (
-		<div className="space-y-8">
-			<section>
-				<h2 className="mb-3 text-[13px] font-semibold uppercase tracking-wide muted">
+		<div className="mx-auto flex max-w-3xl flex-col gap-8 px-5 pt-6 pb-10 min-[60rem]:px-10 min-[60rem]:pt-10">
+			<header className="flex items-baseline justify-between">
+				<h1 className="page-title">Tools</h1>
+				<span className="label">{today}</span>
+			</header>
+
+			<section aria-labelledby="tools-h">
+				<h2 id="tools-h" className="label mb-3">
 					Tools
 				</h2>
-				<div className="grid gap-3 sm:grid-cols-2">
-					{TOOLS.map((t) => (
-						<Link
-							key={t.to}
-							to={t.to}
-							className="panel block p-4 hover:opacity-90"
-						>
-							<div className="text-[17px] font-semibold">{t.name}</div>
-							<p className="mt-1 text-[14px] muted">{t.what}</p>
+				<div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+					{tools.map((t) => (
+						<Link key={t.to} to={t.to} className="tile">
+							<ToolIcon name={t.icon} size={38} />
+							<span className="mt-auto pt-3 text-[16px] font-semibold">
+								{t.name}
+							</span>
+							<span className="min-h-[1.3em] text-[12.5px] leading-snug faint">
+								{t.line ?? " "}
+							</span>
 						</Link>
 					))}
 				</div>
 			</section>
 
-			{latest && (
-				<section>
-					<h2 className="mb-3 text-[13px] font-semibold uppercase tracking-wide muted">
-						Last drop
-					</h2>
-					<div className="panel flex items-center gap-3 p-4">
-						<div className="min-w-0 flex-1">
-							<div className="truncate text-[15px]">
-								{latest.kind === "file" ? latest.name : latest.text}
-							</div>
-							<div className="text-[12px] faint">
-								{latest.device} · {timeAgo(latest.createdAt)}
-							</div>
-						</div>
-						{latest.kind === "text" ? (
-							<button
-								type="button"
-								className="btn px-3 py-1.5 text-[13px]"
-								onClick={async () => {
-									await navigator.clipboard.writeText(latest.text ?? "");
-									setCopied(true);
-									setTimeout(() => setCopied(false), 1500);
-								}}
-							>
-								{copied
-									? "Copied"
-									: soleUrl(latest.text)
-										? "Copy link"
-										: "Copy"}
-							</button>
-						) : (
-							<Link to="/drop" className="btn px-3 py-1.5 text-[13px]">
-								Open
-							</Link>
-						)}
-					</div>
-				</section>
-			)}
-
-			<section>
-				<h2 className="mb-3 text-[13px] font-semibold uppercase tracking-wide muted">
-					Apps
+			<section aria-labelledby="apps-h">
+				<h2 id="apps-h" className="label mb-4">
+					Your apps
 				</h2>
-				<div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+				<div className="grid grid-cols-4 gap-y-5 sm:grid-cols-6">
 					{APPS.map((a) => (
 						<a
 							key={a.url}
 							href={a.url}
 							target="_blank"
 							rel="noreferrer"
-							className="panel block p-3 hover:opacity-90"
+							className="flex flex-col items-center gap-1.5 text-center text-[12px] no-underline"
+							style={{ color: "var(--text)" }}
+							title={a.what}
 						>
-							<div className="text-[15px] font-semibold">{a.name}</div>
-							<div className="text-[12px] muted">{a.what}</div>
+							<span className="app-icon" style={{ background: a.color }}>
+								<AppGlyphIcon glyph={a.glyph} />
+							</span>
+							{a.name}
 						</a>
 					))}
 				</div>

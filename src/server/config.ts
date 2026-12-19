@@ -31,6 +31,10 @@ export const config = {
 	filesDir: join(dataDir, "files"),
 	/** Chunked uploads in progress. */
 	uploadsDir: join(dataDir, "uploads"),
+	/** Links' preview pictures, one file per link. Small, never expire. */
+	linkImagesDir: join(dataDir, "link-images"),
+	/** A preview picture bigger than this isn't kept. */
+	linkImageMaxBytes: num("TOOLS_LINK_IMAGE_MB", 2) * MB,
 	timeZone: env("TZ") ?? "Africa/Lagos",
 
 	drop: {
