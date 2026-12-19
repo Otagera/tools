@@ -210,11 +210,14 @@ export function searchLinks(opts: {
 	}
 	let sql: string;
 	if (fts) {
-		// Weights per column: title, description, note, tags, url, content.
-		sql = `SELECT ${COLS}, snippet(link_fts, 5, '[', ']', '…', 14) AS snippet
+		// Weights per column: title, description, note, tags, url, content, why, moment.
+		// The page text's snippet, unless the hit was only in why or moment.
+		sql = `SELECT ${COLS}, snippet(link_fts, 5, '[', ']', '…', 14) AS snippet,
+		         snippet(link_fts, 6, '[', ']', '…', 14) AS snippet_why,
+		         snippet(link_fts, 7, '[', ']', '…', 14) AS snippet_moment
 		       FROM link_fts JOIN link l ON l.rowid = link_fts.rowid
 		       WHERE link_fts MATCH ? ${where.length ? `AND ${where.join(" AND ")}` : ""}
-		       ORDER BY bm25(link_fts, 10, 3, 6, 6, 3, 1) LIMIT ? OFFSET ?`;
+		       ORDER BY bm25(link_fts, 10, 3, 6, 6, 3, 1, 6, 5) LIMIT ? OFFSET ?`;
 		args.unshift(fts);
 	} else {
 		sql = `SELECT ${COLS} FROM link l ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
@@ -223,7 +226,18 @@ export function searchLinks(opts: {
 	args.push(limit + 1, offset);
 	const rows = getDb()
 		.prepare(sql)
-		.all(...args) as unknown as Row[];
+		.all(...args) as unknown as (Row & {
+		snippet_why?: string | null;
+		snippet_moment?: string | null;
+	})[];
+	for (const r of rows) {
+		if (fts && !r.snippet?.includes("["))
+			r.snippet =
+				[r.snippet_why, r.snippet_moment].find((x) => x?.includes("[")) ??
+				r.snippet;
+		delete r.snippet_why;
+		delete r.snippet_moment;
+	}
 	return { links: rows.slice(0, limit).map(toLink), more: rows.length > limit };
 }
 

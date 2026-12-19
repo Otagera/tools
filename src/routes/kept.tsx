@@ -427,6 +427,7 @@ function CollectionView({ id }: { id: string }) {
 	} | null>(null);
 	const [missing, setMissing] = useState(false);
 	const [renaming, setRenaming] = useState(false);
+	const [ordering, setOrdering] = useState(false);
 	const [name, setName] = useState("");
 
 	const load = useCallback(() => {
@@ -503,8 +504,27 @@ function CollectionView({ id }: { id: string }) {
 						<p className="mt-1 text-[13.5px] muted">{describe(c)}</p>
 					</div>
 				)}
-				{!renaming && (
-					<div className="flex gap-1">
+				{!renaming && ordering && (
+					<button
+						type="button"
+						className="btn btn-accent px-4 py-2 text-[14px]"
+						onClick={() => setOrdering(false)}
+					>
+						Done
+					</button>
+				)}
+				{!renaming && !ordering && (
+					<div className="flex flex-wrap gap-1">
+						{data.links.length > 1 && (
+							<button
+								type="button"
+								className="btn btn-quiet flex items-center gap-1.5 px-3 py-2 text-[14px]"
+								onClick={() => setOrdering(true)}
+							>
+								<Icon name="grip" size={16} strokeWidth={2.8} />
+								Reorder
+							</button>
+						)}
 						<button
 							type="button"
 							className="btn btn-quiet flex items-center gap-1.5 px-3 py-2 text-[14px]"
@@ -540,6 +560,22 @@ function CollectionView({ id }: { id: string }) {
 				<p className="py-10 text-center text-[14px] muted">
 					Empty for now. Open any link and choose “Add to collection”.
 				</p>
+			) : ordering ? (
+				<Reorder
+					links={data.links}
+					onOrder={async (order) => {
+						setData({
+							...data,
+							links: order.map(
+								(lid) => data.links.find((l) => l.id === lid) as SavedLink,
+							),
+						});
+						await api(`/api/collections/${id}`, {
+							method: "PATCH",
+							json: { order },
+						});
+					}}
+				/>
 			) : (
 				<KeptGrid
 					links={data.links}
@@ -552,5 +588,96 @@ function CollectionView({ id }: { id: string }) {
 				/>
 			)}
 		</div>
+	);
+}
+
+/** Reorder a collection: drag rows on the Mac, or the arrows anywhere. */
+function Reorder({
+	links,
+	onOrder,
+}: {
+	links: SavedLink[];
+	onOrder: (ids: string[]) => void;
+}) {
+	const [dragging, setDragging] = useState<string | null>(null);
+	// What's shown: follows the saved order, except mid-drag.
+	const [ids, setIds] = useState(() => links.map((l) => l.id));
+	const saved = links.map((l) => l.id).join();
+	useEffect(() => {
+		if (!dragging) setIds(saved.split(","));
+	}, [saved, dragging]);
+	const byId = new Map(links.map((l) => [l.id, l]));
+	const shown = ids.flatMap((x) => byId.get(x) ?? []);
+
+	function move(from: number, to: number, save = true) {
+		if (to < 0 || to >= ids.length || from === to) return;
+		const next = [...ids];
+		const [x] = next.splice(from, 1);
+		next.splice(to, 0, x);
+		setIds(next);
+		if (save) onOrder(next);
+	}
+
+	return (
+		<ol className="flex max-w-xl flex-col gap-1.5" aria-label="Order">
+			{shown.map((l, i) => (
+				<li
+					key={l.id}
+					draggable
+					onDragStart={(e) => {
+						setDragging(l.id);
+						e.dataTransfer.effectAllowed = "move";
+					}}
+					onDragEnd={() => {
+						setDragging(null);
+						if (ids.join() !== saved) onOrder(ids);
+					}}
+					onDragOver={(e) => {
+						e.preventDefault();
+						if (!dragging || dragging === l.id) return;
+						move(ids.indexOf(dragging), i, false);
+					}}
+					className="flex items-center gap-3 rounded-xl p-2 pr-1.5"
+					style={{
+						background: "var(--card)",
+						boxShadow:
+							dragging === l.id
+								? "0 0 0 2px var(--ring), var(--shadow)"
+								: "0 0 0 1px var(--hairline)",
+						opacity: dragging === l.id ? 0.7 : 1,
+						cursor: "grab",
+					}}
+				>
+					<span className="faint hidden min-[60rem]:inline">
+						<Icon name="grip" size={18} strokeWidth={2.8} />
+					</span>
+					<span className="tnum w-5 text-right text-[12px] faint">{i + 1}</span>
+					<span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg">
+						<Cover link={l} />
+					</span>
+					<span className="one-line min-w-0 flex-1 text-[14.5px] font-semibold">
+						{l.title ?? l.url}
+					</span>
+					<button
+						type="button"
+						aria-label={`Move “${l.title ?? l.site}” up`}
+						className="btn btn-quiet grid h-10 w-10 place-items-center"
+						disabled={i === 0}
+						onClick={() => move(i, i - 1)}
+					>
+						<Icon name="up" size={18} strokeWidth={2.4} />
+					</button>
+					<button
+						type="button"
+						aria-label={`Move “${l.title ?? l.site}” down`}
+						className="btn btn-quiet grid h-10 w-10 place-items-center"
+						disabled={i === shown.length - 1}
+						onClick={() => move(i, i + 1)}
+					>
+						<Icon name="down" size={18} strokeWidth={2.4} />
+					</button>
+				</li>
+			))}
+		</ol>
 	);
 }

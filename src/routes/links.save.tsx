@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { TagInput } from "../components/TagInput.tsx";
 import { api } from "../lib/drop.ts";
 import type { Link } from "../lib/links.ts";
 
@@ -95,14 +96,12 @@ function SavePage() {
 						// biome-ignore lint/a11y/noAutofocus: the popup exists to take this note
 						autoFocus
 					/>
-					<input
+					<TagInput
 						className="field h-10 w-full px-3 text-[14px]"
 						placeholder="Tags, comma separated (optional)"
 						value={tags}
-						onChange={(e) => setTags(e.target.value)}
-						onKeyDown={(e) => {
-							if (e.key === "Enter") finish();
-						}}
+						onChange={setTags}
+						onEnter={finish}
 					/>
 					<button
 						type="button"

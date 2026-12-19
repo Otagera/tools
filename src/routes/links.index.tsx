@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon, KindIcon } from "../components/icons.tsx";
 import { CollectionsField, KeepPanel } from "../components/KeepPanel.tsx";
 import { useFacets } from "../components/LinksFilters.tsx";
+import { TagInput } from "../components/TagInput.tsx";
 import { api } from "../lib/drop.ts";
 import {
 	KIND_LABELS,
@@ -718,12 +719,10 @@ function LinkDetail({
 						value={note}
 						onChange={(e) => setNote(e.target.value)}
 					/>
-					<input
+					<TagInput
 						className="field h-11 px-3 text-[15px]"
-						aria-label="Tags"
-						placeholder="Tags, comma separated"
 						value={tags}
-						onChange={(e) => setTags(e.target.value)}
+						onChange={setTags}
 					/>
 					<div className="flex gap-2">
 						<button

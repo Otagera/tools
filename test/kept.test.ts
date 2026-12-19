@@ -124,3 +124,24 @@ test("collections: add, order, rename, remove, delete keeps the links", () => {
 	assert.ok(seen.includes(c.id));
 	off();
 });
+
+test("search finds what you wrote when keeping", () => {
+	const l = links.saveLink({
+		url: "https://kept.invalid/searchable",
+		device: "Mac",
+		keep: { why: "Unforgettable saxophone solo", moment: "Track seven" },
+	}).link;
+	const byWhy = links.searchLinks({ q: "saxophone" }).links;
+	assert.deepEqual(
+		byWhy.map((x) => x.id),
+		[l.id],
+	);
+	assert.match(byWhy[0].snippet ?? "", /\[saxophone\]/i);
+	assert.equal(links.searchLinks({ q: "seven" }).links[0]?.id, l.id);
+	// Changing why updates the index; unkeeping takes it out.
+	kept.keepLink(l.id, { why: "Trumpet, actually" });
+	assert.deepEqual(links.searchLinks({ q: "saxophone" }).links, []);
+	assert.equal(links.searchLinks({ q: "trumpet" }).links[0]?.id, l.id);
+	kept.unkeepLink(l.id);
+	assert.deepEqual(links.searchLinks({ q: "trumpet" }).links, []);
+});

@@ -239,4 +239,38 @@ export const migrations: Array<{
 		);
 		`,
 	},
+	{
+		name: "007_search_kept",
+		sql: `
+		-- Search what you wrote when keeping something too: why and moment
+		-- join the index (as the last two columns, so snippet(…, 5) is still
+		-- the page text). Rebuilt from the link table.
+		DROP TRIGGER link_ai;
+		DROP TRIGGER link_ad;
+		DROP TRIGGER link_au;
+		DROP TABLE link_fts;
+		CREATE VIRTUAL TABLE link_fts USING fts5(
+			title, description, note, tags, url, content, why, moment,
+			content = 'link', content_rowid = 'rowid',
+			tokenize = 'porter unicode61 remove_diacritics 2'
+		);
+		CREATE TRIGGER link_ai AFTER INSERT ON link BEGIN
+			INSERT INTO link_fts (rowid, title, description, note, tags, url, content, why, moment)
+			VALUES (new.rowid, new.title, new.description, new.note, replace(new.tags, ',', ' '), new.url, new.content, new.why, new.moment);
+		END;
+		CREATE TRIGGER link_ad AFTER DELETE ON link BEGIN
+			INSERT INTO link_fts (link_fts, rowid, title, description, note, tags, url, content, why, moment)
+			VALUES ('delete', old.rowid, old.title, old.description, old.note, replace(old.tags, ',', ' '), old.url, old.content, old.why, old.moment);
+		END;
+		-- Only when indexed text changes: opening a page (opened_at) or a
+		-- fetch status change shouldn't rewrite the index.
+		CREATE TRIGGER link_au AFTER UPDATE OF title, description, note, tags, url, content, why, moment ON link BEGIN
+			INSERT INTO link_fts (link_fts, rowid, title, description, note, tags, url, content, why, moment)
+			VALUES ('delete', old.rowid, old.title, old.description, old.note, replace(old.tags, ',', ' '), old.url, old.content, old.why, old.moment);
+			INSERT INTO link_fts (rowid, title, description, note, tags, url, content, why, moment)
+			VALUES (new.rowid, new.title, new.description, new.note, replace(new.tags, ',', ' '), new.url, new.content, new.why, new.moment);
+		END;
+		INSERT INTO link_fts (link_fts) VALUES ('rebuild');
+		`,
+	},
 ];
