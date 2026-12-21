@@ -37,6 +37,17 @@ export const config = {
 	linkImageMaxBytes: num("TOOLS_LINK_IMAGE_MB", 2) * MB,
 	timeZone: env("TZ") ?? "Africa/Lagos",
 
+	music: {
+		/**
+		 * How Tools introduces itself to MusicBrainz and Deezer. Generic by
+		 * default: MusicBrainz asks for a contact, which would point to the
+		 * owner, so it's only added if TOOLS_MUSIC_CONTACT is set.
+		 */
+		userAgent: `ToolsPersonalApp/1.0${env("TOOLS_MUSIC_CONTACT") ? ` ( ${env("TOOLS_MUSIC_CONTACT")} )` : ""}`,
+		/** "off" stops album lookups. Off under the test runner unless a test gives replies. */
+		lookups: env("TOOLS_MUSIC_LOOKUP") !== "off",
+	},
+
 	drop: {
 		/** Unpinned files are deleted after this. */
 		fileDays: num("TOOLS_FILE_DAYS", 7),

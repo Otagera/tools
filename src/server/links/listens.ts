@@ -174,24 +174,6 @@ export function deleteListen(id: string): boolean {
 	return true;
 }
 
-/** One artist's name for all their albums ("Dave" into "Santan Dave"). */
-export function renameArtist(from: string, to: string): number {
-	const name = to.replace(/\s+/g, " ").trim().slice(0, 200);
-	if (!from.trim() || !name) throw new LinkError("Give both names.");
-	const ids = (
-		getDb()
-			.prepare("SELECT id FROM link WHERE artist = ? COLLATE NOCASE")
-			.all(from.trim()) as { id: string }[]
-	).map((r) => r.id);
-	getDb()
-		.prepare(
-			"UPDATE link SET artist = ?, updated_at = ? WHERE artist = ? COLLATE NOCASE",
-		)
-		.run(name, new Date().toISOString(), from.trim());
-	for (const id of ids) changed(id);
-	return ids.length;
-}
-
 // ------------------------------------------------------------------ albums
 
 export const ALBUM_STATUSES = [
@@ -219,6 +201,8 @@ export interface AlbumsResult {
 	counts: Record<AlbumStatus, number>;
 	artists: { name: string; count: number }[];
 	years: { year: string; count: number }[];
+	/** Release decades, newest first. */
+	decades: { decade: string; count: number }[];
 }
 
 /**
@@ -230,6 +214,8 @@ export function listAlbums(
 		status?: AlbumStatus;
 		artist?: string;
 		year?: string;
+		/** Released in this decade: 1990 for the 1990s. */
+		decade?: string;
 		q?: string;
 		limit?: number;
 		offset?: number;
@@ -249,6 +235,10 @@ export function listAlbums(
 			"EXISTS (SELECT 1 FROM listen x WHERE x.link_id = l.id AND substr(x.on_day, 1, 4) = ?)",
 		);
 		args.push(opts.year);
+	}
+	if (opts.decade && /^\d{3}0$/.test(opts.decade)) {
+		where.push("l.album_year BETWEEN ? AND ?");
+		args.push(Number(opts.decade), Number(opts.decade) + 9);
 	}
 	const fts = opts.q ? ftsQuery(opts.q) : null;
 	if (fts) {
@@ -296,12 +286,21 @@ export function listAlbums(
 		.all()
 		.map((r) => ({ year: String(r.year), count: Number(r.count) }));
 
+	const decades = db
+		.prepare(
+			`SELECT (album_year / 10) * 10 AS decade, COUNT(*) AS count FROM link
+			 WHERE kind = 'music' AND album_year IS NOT NULL
+			 GROUP BY decade ORDER BY decade DESC`,
+		)
+		.all()
+		.map((r) => ({ decade: String(r.decade), count: Number(r.count) }));
 	return {
 		albums: rows.slice(0, limit).map(toLink),
 		more: rows.length > limit,
 		counts,
 		artists,
 		years,
+		decades,
 	};
 }
 

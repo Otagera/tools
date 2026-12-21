@@ -36,6 +36,7 @@ function SettingsPage() {
 			</Section>
 			<Notifications />
 			<MemoriesSettings />
+			<ArtistNames />
 			<ChromeLinks />
 			<CliTokens />
 			<ConnectedApps />
@@ -127,6 +128,58 @@ function MemoriesSettings() {
 					</span>
 				</span>
 			</label>
+		</Section>
+	);
+}
+
+// ------------------------------------------------------------ artist names
+
+interface ArtistRule {
+	name: string;
+	canonical: string;
+	source: "you" | "musicbrainz";
+}
+
+/** Merged artist names: shown only once there are some. */
+function ArtistNames() {
+	const [rules, setRules] = useState<ArtistRule[] | null>(null);
+	const load = useCallback(() => {
+		api<ArtistRule[]>("/api/artists/rules")
+			.then(setRules)
+			.catch(() => {});
+	}, []);
+	useEffect(load, [load]);
+	if (!rules?.length) return null;
+	return (
+		<Section title="Artist names">
+			<p className="text-[14px] muted">
+				Names used as one, for the albums you have and the ones you save later.
+				Undo puts back each album's own name.
+			</p>
+			<ul className="space-y-1.5">
+				{rules.map((r) => (
+					<li key={r.name} className="flex items-center gap-3 text-[14px]">
+						<span className="flex-1">
+							{r.name} → <b>{r.canonical}</b>{" "}
+							<span className="faint">
+								· {r.source === "you" ? "by you" : "same artist on MusicBrainz"}
+							</span>
+						</span>
+						<button
+							type="button"
+							className="btn btn-quiet px-3 py-1.5 text-[13px]"
+							onClick={async () => {
+								await api(`/api/artists/rules/${encodeURIComponent(r.name)}`, {
+									method: "DELETE",
+								});
+								load();
+							}}
+						>
+							Undo
+						</button>
+					</li>
+				))}
+			</ul>
 		</Section>
 	);
 }

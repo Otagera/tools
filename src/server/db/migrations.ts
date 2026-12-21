@@ -341,4 +341,36 @@ export const migrations: Array<{
 		INSERT INTO link_fts (link_fts) VALUES ('rebuild');
 		`,
 	},
+	{
+		name: "010_album_data",
+		sql: `
+		-- What MusicBrainz (or Deezer) knows about an album. Title and artist
+		-- stay as saved or edited; these sit beside them.
+		ALTER TABLE link ADD COLUMN album_year INTEGER;
+		ALTER TABLE link ADD COLUMN track_count INTEGER;
+		ALTER TABLE link ADD COLUMN label TEXT;
+		ALTER TABLE link ADD COLUMN mb_release_group TEXT;
+		ALTER TABLE link ADD COLUMN deezer_album TEXT;
+		ALTER TABLE link ADD COLUMN artist_ref TEXT;    -- mb:<id> or dz:<id>
+		ALTER TABLE link ADD COLUMN meta_source TEXT;   -- musicbrainz | deezer
+		-- NULL: not looked up yet; pending | found | none | failed | cleared
+		ALTER TABLE link ADD COLUMN meta_status TEXT;
+		ALTER TABLE link ADD COLUMN meta_checked_at TEXT;
+		-- The artist as the page gave it, to undo a merge; and whether it
+		-- was typed in by hand (merges by MusicBrainz leave those alone).
+		ALTER TABLE link ADD COLUMN artist_from_page TEXT;
+		ALTER TABLE link ADD COLUMN artist_edited INTEGER NOT NULL DEFAULT 0;
+		UPDATE link SET artist_from_page = artist WHERE artist IS NOT NULL;
+
+		-- Artist names merged into one ("Dave" means "Santan Dave").
+		-- active 0: undone, and not to be made again by MusicBrainz.
+		CREATE TABLE artist_rule (
+			name       TEXT PRIMARY KEY COLLATE NOCASE,
+			canonical  TEXT NOT NULL,
+			source     TEXT NOT NULL,   -- you | musicbrainz
+			active     INTEGER NOT NULL DEFAULT 1,
+			created_at TEXT NOT NULL
+		);
+		`,
+	},
 ];

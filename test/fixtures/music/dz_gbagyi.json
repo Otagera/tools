@@ -1,0 +1,34 @@
+{
+	"data": [
+		{
+			"id": 85740792,
+			"title": "Gbagyi Child",
+			"link": "https://www.deezer.com/album/85740792",
+			"cover": "https://api.deezer.com/album/85740792/image",
+			"cover_small": "https://cdn-images.dzcdn.net/images/cover/0f13cd6485e220211e5e52ca516f5bff/56x56-000000-80-0-0.jpg",
+			"cover_medium": "https://cdn-images.dzcdn.net/images/cover/0f13cd6485e220211e5e52ca516f5bff/250x250-000000-80-0-0.jpg",
+			"cover_big": "https://cdn-images.dzcdn.net/images/cover/0f13cd6485e220211e5e52ca516f5bff/500x500-000000-80-0-0.jpg",
+			"cover_xl": "https://cdn-images.dzcdn.net/images/cover/0f13cd6485e220211e5e52ca516f5bff/1000x1000-000000-80-0-0.jpg",
+			"md5_image": "0f13cd6485e220211e5e52ca516f5bff",
+			"genre_id": 85,
+			"nb_tracks": 13,
+			"record_type": "album",
+			"tracklist": "https://api.deezer.com/album/85740792/tracks",
+			"explicit_lyrics": false,
+			"artist": {
+				"id": 7451986,
+				"name": "Bez Idakula",
+				"link": "https://www.deezer.com/artist/7451986",
+				"picture": "https://api.deezer.com/artist/7451986/image",
+				"picture_small": "https://cdn-images.dzcdn.net/images/artist/0f13cd6485e220211e5e52ca516f5bff/56x56-000000-80-0-0.jpg",
+				"picture_medium": "https://cdn-images.dzcdn.net/images/artist/0f13cd6485e220211e5e52ca516f5bff/250x250-000000-80-0-0.jpg",
+				"picture_big": "https://cdn-images.dzcdn.net/images/artist/0f13cd6485e220211e5e52ca516f5bff/500x500-000000-80-0-0.jpg",
+				"picture_xl": "https://cdn-images.dzcdn.net/images/artist/0f13cd6485e220211e5e52ca516f5bff/1000x1000-000000-80-0-0.jpg",
+				"tracklist": "https://api.deezer.com/artist/7451986/top?limit=50",
+				"type": "artist"
+			},
+			"type": "album"
+		}
+	],
+	"total": 1
+}

@@ -32,6 +32,8 @@ interface Search {
 	status?: Exclude<Status, "all">;
 	artist?: string;
 	year?: string;
+	/** Released in this decade: "1990". */
+	decade?: string;
 	q?: string;
 }
 
@@ -43,6 +45,8 @@ export const Route = createFileRoute("/albums")({
 		if (typeof s.artist === "string" && s.artist) out.artist = s.artist;
 		const year = String(s.year ?? "");
 		if (/^\d{4}$/.test(year)) out.year = year;
+		const decade = String(s.decade ?? "");
+		if (/^\d{3}0$/.test(decade)) out.decade = decade;
 		if (typeof s.q === "string" && s.q) out.q = s.q;
 		return out;
 	},
@@ -55,6 +59,7 @@ interface Albums {
 	counts: Record<Status, number>;
 	artists: { name: string; count: number }[];
 	years: { year: string; count: number }[];
+	decades: { decade: string; count: number }[];
 }
 
 function useAlbums(search: Search) {
@@ -95,6 +100,7 @@ function AlbumsPage() {
 		search.status ||
 		search.artist ||
 		search.year ||
+		search.decade ||
 		search.q
 	);
 
@@ -178,6 +184,32 @@ function AlbumsPage() {
 								onClick={() => set({ year: y.year })}
 							>
 								{y.year}
+							</button>
+						))}
+					</ChipRow>
+				)}
+				{!!data && data.decades.length > 1 && (
+					<ChipRow label="Released">
+						<button
+							type="button"
+							className="chip shrink-0"
+							aria-pressed={!search.decade}
+							onClick={() => set({ decade: undefined })}
+						>
+							Released any time
+						</button>
+						{data.decades.map((d) => (
+							<button
+								key={d.decade}
+								type="button"
+								className="chip tnum shrink-0"
+								aria-pressed={search.decade === d.decade}
+								onClick={() => set({ decade: d.decade })}
+							>
+								{d.decade}s
+								<span className="tnum ml-1 font-normal opacity-60">
+									{d.count}
+								</span>
 							</button>
 						))}
 					</ChipRow>
@@ -405,6 +437,9 @@ function AlbumCard({
 					onClick={() => onArtist(link.artist as string)}
 				>
 					{link.artist}
+					{link.album?.year && (
+						<span className="tnum faint"> · {link.album.year}</span>
+					)}
 				</button>
 			) : (
 				<span className="one-line mt-0.5 block text-[12.5px] muted">

@@ -1,0 +1,110 @@
+{
+	"release-count": 113,
+	"releases": [
+		{
+			"id": "0aad2e45-96fb-4468-a535-bafb91224ee8",
+			"date": "2025-12-12",
+			"status": "Official",
+			"media": [
+				{ "track-count": 8 },
+				{ "track-count": 6 },
+				{ "track-count": 5 },
+				{ "track-count": 5 },
+				{ "track-count": 4 },
+				{ "track-count": 2 },
+				{ "track-count": 49 },
+				{ "track-count": 2 }
+			],
+			"label-info": [{ "label": null }]
+		},
+		{
+			"id": "0c2e2a04-3ee0-414d-9fe8-b3cfd0addf8b",
+			"date": "2025-12-12",
+			"status": "Official",
+			"media": [{ "track-count": 8 }, { "track-count": 6 }],
+			"label-info": [{ "label": { "name": "Sony Music" } }]
+		},
+		{
+			"id": "0c71d593-14a3-4136-a3d0-b1c72e998e56",
+			"date": "2011-09-26",
+			"status": "Official",
+			"media": [{ "track-count": 5 }],
+			"label-info": [{ "label": { "name": "EMI" } }]
+		},
+		{
+			"id": "14e150d6-fb97-42a1-8f75-770aaf6ed578",
+			"date": "1994",
+			"status": "Official",
+			"media": [{ "track-count": 5 }],
+			"label-info": [
+				{ "label": { "name": "EMI United Kingdom" } },
+				{ "label": { "name": "EMI United Kingdom" } }
+			]
+		},
+		{
+			"id": "15959129-a4f5-4709-b0cf-eefe297dcaf4",
+			"date": "2011-11-08",
+			"status": "Official",
+			"media": [
+				{ "track-count": 5 },
+				{ "track-count": 6 },
+				{ "track-count": 15 },
+				{ "track-count": 4 },
+				{ "track-count": 19 }
+			],
+			"label-info": [{ "label": { "name": "EMI" } }]
+		},
+		{
+			"id": "16aa82e4-061b-4c9c-8540-105e8398909d",
+			"date": "1994",
+			"status": "Official",
+			"media": [{ "track-count": 5 }],
+			"label-info": [{ "label": { "name": "EMI Music Canada" } }]
+		},
+		{
+			"id": "1786dd7d-169a-485f-b9f2-1ffd3763f6b5",
+			"date": "1982-10-01",
+			"status": "Official",
+			"media": [{ "track-count": 2 }],
+			"label-info": [{ "label": { "name": "CBS/Sony" } }]
+		},
+		{
+			"id": "188b68e1-bc70-4f9a-a9dc-2dae770f835e",
+			"date": "",
+			"status": "Official",
+			"media": [{ "track-count": 5 }],
+			"label-info": [{ "label": { "name": "CBS" } }]
+		},
+		{
+			"id": "1c71adfd-7125-4bcd-8d9a-5635fa49e67a",
+			"date": "2016",
+			"status": "Official",
+			"media": [{ "track-count": 5 }],
+			"label-info": [
+				{ "label": { "name": "Columbia" } },
+				{ "label": { "name": "Legacy" } }
+			]
+		},
+		{
+			"id": "20294c9f-2243-311d-9d43-9745089f9ae0",
+			"date": "2000-04-25",
+			"status": "Official",
+			"media": [{ "track-count": 5 }],
+			"label-info": [{ "label": { "name": "Capitol Records" } }]
+		},
+		{
+			"id": "21fb749c-4072-4980-9695-ff90634f9f23",
+			"date": "2025",
+			"status": "Official",
+			"media": [{ "track-count": 5 }],
+			"label-info": [{ "label": { "name": "Columbia" } }]
+		},
+		{
+			"id": "2319dd32-3757-35b9-b0f1-540d9feafea3",
+			"date": "1975",
+			"status": "Official",
+			"media": [{ "track-count": 5 }],
+			"label-info": [{ "label": { "name": "Harvest" } }]
+		}
+	]
+}

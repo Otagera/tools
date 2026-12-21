@@ -1,0 +1,26 @@
+{
+	"release-count": 3,
+	"releases": [
+		{
+			"id": "16fc9840-c5df-4aac-b6a9-59a1db9bd0e5",
+			"date": "2026-09",
+			"status": "Official",
+			"media": [{ "track-count": 17 }],
+			"label-info": [{ "label": { "name": "Partisan Records" } }]
+		},
+		{
+			"id": "39d91a5e-a7db-4a86-825c-ea4758383c29",
+			"date": "2026-09-18",
+			"status": "Official",
+			"media": [{ "track-count": 17 }],
+			"label-info": [{ "label": { "name": "Partisan Records" } }]
+		},
+		{
+			"id": "82c9e364-478a-4f76-a070-8b71be637d55",
+			"date": "2026-09-11",
+			"status": "Official",
+			"media": [{ "track-count": 17 }],
+			"label-info": []
+		}
+	]
+}

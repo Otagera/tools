@@ -10,7 +10,9 @@ import { config } from "../config.ts";
 import { getDb } from "../db/index.ts";
 import { emit, newId } from "../drop/store.ts";
 import { createLogger } from "../log.ts";
+import { resolveArtist } from "./artists.ts";
 import { type KeepInput, keepLink } from "./kept.ts";
+import { enqueueLookup, retryAlbumLookup } from "./music.ts";
 import {
 	artistOf,
 	fetchImage,
@@ -51,8 +53,21 @@ export interface Link {
 	listens: ListenSummary;
 	/** An album's artist. */
 	artist: string | null;
+	/** What MusicBrainz or Deezer knows about an album (null until looked up). */
+	album: AlbumData | null;
 	/** Search results only: the matching bit of the page, with [ ] around hits. */
 	snippet?: string | null;
+}
+
+export interface AlbumData {
+	/** pending | found | none | failed | cleared ("not this album"). */
+	status: string;
+	source: "musicbrainz" | "deezer" | null;
+	year: number | null;
+	tracks: number | null;
+	label: string | null;
+	/** Where to see it: the MusicBrainz or Deezer page. */
+	url: string | null;
 }
 
 export interface ListenSummary {
@@ -97,6 +112,13 @@ export interface Row {
 	listen_last: string | null;
 	listen_thoughts: string | null;
 	artist: string | null;
+	album_year: number | null;
+	track_count: number | null;
+	label: string | null;
+	mb_release_group: string | null;
+	deezer_album: string | null;
+	meta_source: string | null;
+	meta_status: string | null;
 	snippet?: string | null;
 }
 
@@ -109,7 +131,7 @@ const LISTEN_COLS = [
 	`(SELECT x.thoughts FROM listen x WHERE x.link_id = l.id AND x.thoughts IS NOT NULL ${LISTEN_ORDER} LIMIT 1) AS listen_thoughts`,
 ].join(", ");
 
-export const COLS = `l.id, l.url, l.title, l.description, l.site, l.icon, l.kind, l.image, l.note, l.tags, l.fetch_status, l.fetch_error, l.device, l.created_at, l.updated_at, l.kept_at, l.happened_on, l.why, l.moment, l.artist, (SELECT group_concat(ci.collection_id) FROM collection_item ci WHERE ci.link_id = l.id) AS in_collections, ${LISTEN_COLS}`;
+export const COLS = `l.id, l.url, l.title, l.description, l.site, l.icon, l.kind, l.image, l.note, l.tags, l.fetch_status, l.fetch_error, l.device, l.created_at, l.updated_at, l.kept_at, l.happened_on, l.why, l.moment, l.artist, l.album_year, l.track_count, l.label, l.mb_release_group, l.deezer_album, l.meta_source, l.meta_status, (SELECT group_concat(ci.collection_id) FROM collection_item ci WHERE ci.link_id = l.id) AS in_collections, ${LISTEN_COLS}`;
 
 export const toLink = (r: Row): Link => ({
 	id: r.id,
@@ -145,6 +167,23 @@ export const toLink = (r: Row): Link => ({
 		thoughts: r.listen_thoughts ?? null,
 	},
 	artist: r.artist,
+	album: r.meta_status
+		? {
+				status: r.meta_status,
+				source:
+					r.meta_source === "musicbrainz" || r.meta_source === "deezer"
+						? r.meta_source
+						: null,
+				year: r.album_year,
+				tracks: r.track_count,
+				label: r.label,
+				url: r.mb_release_group
+					? `https://musicbrainz.org/release-group/${r.mb_release_group}`
+					: r.deezer_album
+						? `https://www.deezer.com/album/${r.deezer_album}`
+						: null,
+			}
+		: null,
 	...(r.snippet !== undefined ? { snippet: r.snippet } : {}),
 });
 
@@ -433,12 +472,25 @@ export function updateLink(
 		patch.artist !== undefined
 			? patch.artist?.replace(/\s+/g, " ").trim().slice(0, 200) || null
 			: cur.artist;
+	// A name typed on one album: merges by MusicBrainz leave it alone.
+	const edited = artist !== cur.artist;
 	getDb()
 		.prepare(
-			"UPDATE link SET title = ?, note = ?, tags = ?, artist = ?, updated_at = ? WHERE id = ?",
+			"UPDATE link SET title = ?, note = ?, tags = ?, artist = ?, artist_edited = MAX(artist_edited, ?), updated_at = ? WHERE id = ?",
 		)
-		.run(title, note, packTags(tags), artist, new Date().toISOString(), id);
+		.run(
+			title,
+			note,
+			packTags(tags),
+			artist,
+			edited ? 1 : 0,
+			new Date().toISOString(),
+			id,
+		);
 	changed(id);
+	// A corrected title or artist may find the album where it wasn't found.
+	if (cur.kind === "music" && (edited || title !== cur.title))
+		retryAlbumLookup(id);
 	return getLink(id);
 }
 
@@ -529,11 +581,16 @@ export async function fetchLink(id: string): Promise<void> {
 		} else {
 			const info = parsePage(page.html, page.finalUrl);
 			const kind = kindOf(link.url, info.ogType, page.contentType);
+			const pageArtist =
+				kind === "music"
+					? artistOf(link.url, info.title, info.description)
+					: null;
 			getDb()
 				.prepare(
 					`UPDATE link SET fetch_status = 'ok', fetch_error = NULL, kind = ?,
 					 title = COALESCE(title, ?), description = ?, icon = ?, content = ?,
-					 artist = COALESCE(artist, ?), updated_at = ?
+					 					 artist = COALESCE(artist, ?), artist_from_page = COALESCE(artist_from_page, ?),
+					 updated_at = ?
 					 WHERE id = ?`,
 				)
 				.run(
@@ -542,13 +599,14 @@ export async function fetchLink(id: string): Promise<void> {
 					info.description,
 					info.icon,
 					info.content,
-					kind === "music"
-						? artistOf(link.url, info.title, info.description)
-						: null,
+					// Under any merge rule: a new "Dave" album arrives as "Santan Dave".
+					resolveArtist(pageArtist),
+					pageArtist,
 					now(),
 					id,
 				);
 			if (info.image) await saveImage(id, info.image);
+			if (kind === "music") enqueueLookup(id);
 		}
 	} catch (error) {
 		const msg =
@@ -574,6 +632,10 @@ export async function fetchLink(id: string): Promise<void> {
  * Keep a copy of the page's preview picture, so it shows even after the site
  * changes or goes. A picture that can't be fetched leaves any old one alone.
  */
+export async function saveLinkImage(id: string, url: string): Promise<void> {
+	return saveImage(id, url);
+}
+
 async function saveImage(id: string, url: string): Promise<void> {
 	const cur = getDb()
 		.prepare("SELECT image, image_url FROM link WHERE id = ?")

@@ -28,8 +28,10 @@
  *   PUT    /api/links/:id/keep  {happenedOn?, why?, moment?}  keep it | DELETE: unkeep
  *   GET    /api/links/:id/listens | POST {on?, thoughts?}   on: YYYY[-MM[-DD]], null: a while back, left out: today
  *   PATCH  /api/listens/:id {on?, thoughts?} | DELETE
- *   GET    /api/albums?status=&artist=&year=&q=&limit=&offset=   music links by newest listen, + filter counts
- *   POST   /api/artists/rename {from, to}   one name for all an artist's albums
+ *   GET    /api/albums?status=&artist=&year=&decade=&q=&limit=&offset=   music links by newest listen, + filter counts
+ *   POST   /api/artists/rename {from, to}   one name for all an artist's albums, now and later
+ *   GET    /api/artists/rules | DELETE /api/artists/rules/:name   merges in force; undo one
+ *   POST   /api/links/:id/album {action: "clear" | "retry"}   not this album | look it up again
  *   GET    /api/kept?year=&limit=&offset=   kept links by when they happened, + years
  *   GET    /api/collections | POST {name, linkId?}
  *   GET    /api/collections/:id | PATCH {name?, order?} | DELETE (links stay)
@@ -71,6 +73,11 @@ import {
 	setPinned,
 } from "./drop/store.ts";
 import {
+	listArtistRules,
+	renameArtist,
+	undoArtistRule,
+} from "./links/artists.ts";
+import {
 	addToCollection,
 	createCollection,
 	deleteCollection,
@@ -93,7 +100,6 @@ import {
 	deleteListen,
 	listAlbums,
 	listListens,
-	renameArtist,
 	updateListen,
 } from "./links/listens.ts";
 import {
@@ -108,6 +114,7 @@ import {
 	resetRules,
 	ruleLevels,
 } from "./links/memories.ts";
+import { clearAlbumData, retryAlbumLookup } from "./links/music.ts";
 import { imageMime } from "./links/page.ts";
 import {
 	deleteLink,
@@ -446,6 +453,14 @@ async function route(req: Request): Promise<Response> {
 					: unkeepLink(id);
 			return link ? json(link) : json({ error: "Not found." }, 404);
 		}
+		if (id && parts[2] === "album" && m === "POST") {
+			if (!getLink(id)) return json({ error: "Not found." }, 404);
+			const b = await body<{ action: string }>(req);
+			if (b.action === "clear") clearAlbumData(id);
+			else if (b.action === "retry") retryAlbumLookup(id);
+			else return json({ error: "Use clear or retry." }, 400);
+			return json(getLink(id));
+		}
 		if (id && parts[2] === "listens") {
 			if (m === "GET") return json(listListens(id));
 			if (m === "POST") {
@@ -487,11 +502,19 @@ async function route(req: Request): Promise<Response> {
 				status: status && ALBUM_STATUSES.includes(status) ? status : undefined,
 				artist: p.get("artist") ?? undefined,
 				year: p.get("year") ?? undefined,
+				decade: p.get("decade") ?? undefined,
 				q: p.get("q") ?? undefined,
 				limit: Number(p.get("limit")) || undefined,
 				offset: Number(p.get("offset")) || undefined,
 			}),
 		);
+	}
+	if (parts[0] === "artists" && parts[1] === "rules") {
+		if (!parts[2] && m === "GET") return json(listArtistRules());
+		if (parts[2] && m === "DELETE")
+			return undoArtistRule(decodeURIComponent(parts[2]))
+				? json({ ok: true })
+				: json({ error: "Not found." }, 404);
 	}
 	if (parts[0] === "artists" && parts[1] === "rename" && m === "POST") {
 		const b = await body<{ from: string; to: string }>(req);

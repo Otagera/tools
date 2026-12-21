@@ -861,6 +861,7 @@ function LinkDetail({
 							<dd title={link.description}>{link.description}</dd>
 						</>
 					)}
+					{kind === "music" && <AlbumRows link={link} onChanged={onChanged} />}
 					<dt>Saved</dt>
 					<dd>
 						{new Date(link.createdAt).toLocaleString(undefined, {
@@ -945,5 +946,90 @@ function LinkDetail({
 				</button>
 			</div>
 		</article>
+	);
+}
+
+/** In an album's index card: what MusicBrainz or Deezer knows about it. */
+function AlbumRows({
+	link,
+	onChanged,
+}: {
+	link: Link;
+	onChanged: (next: Link) => void;
+}) {
+	const a = link.album;
+	const act = async (action: "clear" | "retry") =>
+		onChanged(
+			await api<Link>(`/api/links/${link.id}/album`, {
+				method: "POST",
+				json: { action },
+			}),
+		);
+	const quiet = "underline faint hover:no-underline";
+	const source = a?.source === "deezer" ? "Deezer" : "MusicBrainz";
+
+	if (!a || a.status === "pending")
+		return (
+			<>
+				<dt>Album</dt>
+				<dd className="faint">Looking it up…</dd>
+			</>
+		);
+	if (a.status !== "found")
+		return (
+			<>
+				<dt>Album</dt>
+				<dd>
+					<span className="faint">
+						{a.status === "cleared"
+							? "Not matched, as you asked"
+							: a.status === "failed"
+								? "Couldn't reach MusicBrainz or Deezer"
+								: "Not found on MusicBrainz or Deezer"}
+					</span>{" "}
+					·{" "}
+					<button type="button" className={quiet} onClick={() => act("retry")}>
+						Look again
+					</button>
+				</dd>
+			</>
+		);
+	const parts = [a.year, a.tracks ? `${a.tracks} tracks` : null].filter(
+		Boolean,
+	);
+	return (
+		<>
+			{parts.length > 0 && (
+				<>
+					<dt>Released</dt>
+					<dd className="tnum">{parts.join(" · ")}</dd>
+				</>
+			)}
+			{a.label && (
+				<>
+					<dt>Label</dt>
+					<dd>{a.label}</dd>
+				</>
+			)}
+			<dt>Found on</dt>
+			<dd>
+				{a.url ? (
+					<a
+						href={a.url}
+						target="_blank"
+						rel="noreferrer"
+						style={{ color: "inherit" }}
+					>
+						{source}
+					</a>
+				) : (
+					source
+				)}{" "}
+				·{" "}
+				<button type="button" className={quiet} onClick={() => act("clear")}>
+					Not this album?
+				</button>
+			</dd>
+		</>
 	);
 }

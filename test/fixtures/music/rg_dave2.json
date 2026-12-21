@@ -1,0 +1,90 @@
+{
+	"created": "2026-12-21T12:03:12.513Z",
+	"count": 1,
+	"offset": 0,
+	"release-groups": [
+		{
+			"id": "b6c85828-6b6a-445e-9a7c-effc4c084e91",
+			"type-id": "f529b476-6e62-324f-b0aa-1f3e33d313fc",
+			"score": 100,
+			"primary-type-id": "f529b476-6e62-324f-b0aa-1f3e33d313fc",
+			"artist-credit-id": "e295f896-35c6-3938-be05-5193c8ce27d2",
+			"count": 3,
+			"title": "Psychodrama",
+			"first-release-date": "2019-03-08",
+			"primary-type": "Album",
+			"artist-credit": [
+				{
+					"name": "Dave",
+					"artist": {
+						"id": "f93bac9e-b20a-403e-abc9-06a2fc151df1",
+						"name": "Dave",
+						"sort-name": "Dave",
+						"disambiguation": "UK rapper Santan Dave",
+						"aliases": [
+							{
+								"sort-name": "David Orobosa Michael Omoregie",
+								"type-id": "d4dcd0c0-b341-3612-a332-c0ce797b25cf",
+								"name": "David Orobosa Michael Omoregie",
+								"locale": null,
+								"type": "Legal name",
+								"primary": null,
+								"begin-date": null,
+								"end-date": null
+							},
+							{
+								"sort-name": "David Orobosa Omoregie",
+								"type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+								"name": "David Orobosa Omoregie",
+								"locale": null,
+								"type": "Search hint",
+								"primary": null,
+								"begin-date": null,
+								"end-date": null
+							},
+							{
+								"sort-name": "Santan Dave",
+								"type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+								"name": "Santan Dave",
+								"locale": null,
+								"type": "Search hint",
+								"primary": null,
+								"begin-date": null,
+								"end-date": null
+							},
+							{
+								"sort-name": "Omoregie, David",
+								"name": "David Omoregie",
+								"locale": null,
+								"type": null,
+								"primary": null,
+								"begin-date": null,
+								"end-date": null
+							}
+						]
+					}
+				}
+			],
+			"releases": [
+				{
+					"id": "6c1504bf-e940-45f0-8c0d-a394e11d047e",
+					"status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+					"title": "Psychodrama",
+					"status": "Official"
+				},
+				{
+					"id": "d07bd67c-38c4-4172-b66c-873a88c71c79",
+					"status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+					"title": "Psychodrama",
+					"status": "Official"
+				},
+				{
+					"id": "630ffe0a-8678-41aa-a044-2123d97cc3e0",
+					"status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+					"title": "Psychodrama",
+					"status": "Official"
+				}
+			]
+		}
+	]
+}

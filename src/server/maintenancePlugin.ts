@@ -5,6 +5,7 @@
 
 import { definePlugin } from "nitro";
 import { runMaintenance } from "./drop/files.ts";
+import { resumeLookups, retryFailedLookups } from "./links/music.ts";
 import { resumePendingFetches } from "./links/store.ts";
 import { createLogger } from "./log.ts";
 import { maybeNudge } from "./nudge.ts";
@@ -21,6 +22,7 @@ export default definePlugin(() => {
 		try {
 			runMaintenance();
 			pruneOAuth();
+			retryFailedLookups();
 			maybeNudge().catch((e) => log.error("NUDGE_FAILED", undefined, e));
 		} catch (e) {
 			log.error("MAINTENANCE_FAILED", undefined, e);
@@ -28,6 +30,11 @@ export default definePlugin(() => {
 	};
 	// Links saved just before a restart still need their page fetched.
 	setTimeout(() => resumePendingFetches(), 5_000).unref?.();
+	// Albums not looked up yet (all of them, the first time), one at a time.
+	setTimeout(() => {
+		const n = resumeLookups();
+		if (n) log.info("ALBUM_LOOKUPS_RESUMED", { count: n });
+	}, 20_000).unref?.();
 	setTimeout(tick, 30_000).unref?.();
 	setInterval(tick, 30 * 60_000).unref?.();
 });

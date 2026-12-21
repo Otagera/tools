@@ -1,0 +1,63 @@
+{
+	"data": [
+		{
+			"id": 820326491,
+			"title": "PSYCHODRAMA",
+			"link": "https://www.deezer.com/album/820326491",
+			"cover": "https://api.deezer.com/album/820326491/image",
+			"cover_small": "https://cdn-images.dzcdn.net/images/cover/ad058398e5f4643b846532fe27cfd2f1/56x56-000000-80-0-0.jpg",
+			"cover_medium": "https://cdn-images.dzcdn.net/images/cover/ad058398e5f4643b846532fe27cfd2f1/250x250-000000-80-0-0.jpg",
+			"cover_big": "https://cdn-images.dzcdn.net/images/cover/ad058398e5f4643b846532fe27cfd2f1/500x500-000000-80-0-0.jpg",
+			"cover_xl": "https://cdn-images.dzcdn.net/images/cover/ad058398e5f4643b846532fe27cfd2f1/1000x1000-000000-80-0-0.jpg",
+			"md5_image": "ad058398e5f4643b846532fe27cfd2f1",
+			"genre_id": 116,
+			"nb_tracks": 11,
+			"record_type": "album",
+			"tracklist": "https://api.deezer.com/album/820326491/tracks",
+			"explicit_lyrics": true,
+			"artist": {
+				"id": 11256100,
+				"name": "Dave",
+				"link": "https://www.deezer.com/artist/11256100",
+				"picture": "https://api.deezer.com/artist/11256100/image",
+				"picture_small": "https://cdn-images.dzcdn.net/images/artist/eb2c8952b7328fdf32b3546d5ffab8c2/56x56-000000-80-0-0.jpg",
+				"picture_medium": "https://cdn-images.dzcdn.net/images/artist/eb2c8952b7328fdf32b3546d5ffab8c2/250x250-000000-80-0-0.jpg",
+				"picture_big": "https://cdn-images.dzcdn.net/images/artist/eb2c8952b7328fdf32b3546d5ffab8c2/500x500-000000-80-0-0.jpg",
+				"picture_xl": "https://cdn-images.dzcdn.net/images/artist/eb2c8952b7328fdf32b3546d5ffab8c2/1000x1000-000000-80-0-0.jpg",
+				"tracklist": "https://api.deezer.com/artist/11256100/top?limit=50",
+				"type": "artist"
+			},
+			"type": "album"
+		},
+		{
+			"id": 233637822,
+			"title": "Time Ticking - Single",
+			"link": "https://www.deezer.com/album/233637822",
+			"cover": "https://api.deezer.com/album/233637822/image",
+			"cover_small": "https://cdn-images.dzcdn.net/images/cover/9d14d752e7a0ea073dd5b5bcb69cb26e/56x56-000000-80-0-0.jpg",
+			"cover_medium": "https://cdn-images.dzcdn.net/images/cover/9d14d752e7a0ea073dd5b5bcb69cb26e/250x250-000000-80-0-0.jpg",
+			"cover_big": "https://cdn-images.dzcdn.net/images/cover/9d14d752e7a0ea073dd5b5bcb69cb26e/500x500-000000-80-0-0.jpg",
+			"cover_xl": "https://cdn-images.dzcdn.net/images/cover/9d14d752e7a0ea073dd5b5bcb69cb26e/1000x1000-000000-80-0-0.jpg",
+			"md5_image": "9d14d752e7a0ea073dd5b5bcb69cb26e",
+			"genre_id": 116,
+			"nb_tracks": 1,
+			"record_type": "single",
+			"tracklist": "https://api.deezer.com/album/233637822/tracks",
+			"explicit_lyrics": true,
+			"artist": {
+				"id": 2660,
+				"name": "Juelz Santana",
+				"link": "https://www.deezer.com/artist/2660",
+				"picture": "https://api.deezer.com/artist/2660/image",
+				"picture_small": "https://cdn-images.dzcdn.net/images/artist/0eb07e66b9d449cb541db1b52128a04e/56x56-000000-80-0-0.jpg",
+				"picture_medium": "https://cdn-images.dzcdn.net/images/artist/0eb07e66b9d449cb541db1b52128a04e/250x250-000000-80-0-0.jpg",
+				"picture_big": "https://cdn-images.dzcdn.net/images/artist/0eb07e66b9d449cb541db1b52128a04e/500x500-000000-80-0-0.jpg",
+				"picture_xl": "https://cdn-images.dzcdn.net/images/artist/0eb07e66b9d449cb541db1b52128a04e/1000x1000-000000-80-0-0.jpg",
+				"tracklist": "https://api.deezer.com/artist/2660/top?limit=50",
+				"type": "artist"
+			},
+			"type": "album"
+		}
+	],
+	"total": 2
+}

@@ -17,6 +17,7 @@ import * as z from "zod";
 import { DropError, readFileBytes } from "../drop/files.ts";
 import { notifyNewItem } from "../drop/notify.ts";
 import { addText, type DropItem, getItem, listItems } from "../drop/store.ts";
+import { renameArtist } from "../links/artists.ts";
 import {
 	addToCollection,
 	createCollection,
@@ -34,7 +35,6 @@ import {
 	type Listen,
 	listAlbums,
 	listListens,
-	renameArtist,
 	updateListen,
 } from "../links/listens.ts";
 import { KINDS } from "../links/page.ts";
@@ -470,6 +470,11 @@ export function createMcpServer(ctx: {
 					.regex(/^\d{4}$/)
 					.optional()
 					.describe("Listened to in this year"),
+				decade: z
+					.string()
+					.regex(/^\d{3}0$/)
+					.optional()
+					.describe("Released in this decade, e.g. 2010"),
 				q: z.string().optional().describe("Words, thoughts included"),
 				limit: z.number().int().min(1).max(100).optional(),
 				offset: z.number().int().min(0).optional(),
@@ -487,11 +492,17 @@ export function createMcpServer(ctx: {
 						url: l.url,
 						listens: l.listens,
 						kept: l.kept ? true : undefined,
+						released: l.album?.year ?? undefined,
+						tracks: l.album?.tracks ?? undefined,
+						label: l.album?.label ?? undefined,
+						foundOn: l.album?.source ?? undefined,
+						lookup: l.album?.status ?? undefined,
 					})),
 					more: r.more,
 					counts: r.counts,
 					artists: r.artists,
 					years: r.years,
+					decades: r.decades,
 				});
 			}),
 	);
@@ -573,7 +584,7 @@ export function createMcpServer(ctx: {
 		{
 			title: "Rename an artist",
 			description:
-				"Use one name for all of an artist's albums, e.g. merge 'Dave' into 'Santan Dave'. The old name matches ignoring case.",
+				"Use one name for all of an artist's albums, e.g. merge 'Dave' into 'Santan Dave'. The old name matches ignoring case. It lasts: albums saved later under the old name get the new one.",
 			inputSchema: {
 				from: z.string().min(1).max(200),
 				to: z.string().min(1).max(200),

@@ -11,6 +11,7 @@ const { closeDb } = await import("../src/server/db/index.ts");
 const links = await import("../src/server/links/store.ts");
 const kept_ = await import("../src/server/links/kept.ts");
 const listens = await import("../src/server/links/listens.ts");
+const artists = await import("../src/server/links/artists.ts");
 const { artistOf } = await import("../src/server/links/page.ts");
 const { migrations } = await import("../src/server/db/migrations.ts");
 const { DatabaseSync } = await import("node:sqlite");
@@ -177,9 +178,9 @@ test("albums: filters, counts, artists, years", () => {
 	);
 
 	// Merging an artist's names.
-	assert.equal(listens.renameArtist("dave", "Santan Dave"), 1);
+	assert.equal(artists.renameArtist("dave", "Santan Dave"), 1);
 	assert.deepEqual(ids({ artist: "Santan Dave" }).sort(), [d.id, e.id].sort());
-	assert.throws(() => listens.renameArtist("x", " "), /names/);
+	assert.throws(() => artists.renameArtist("x", " "), /names/);
 });
 
 test("migration 009 turns each old listened date into a listen", () => {

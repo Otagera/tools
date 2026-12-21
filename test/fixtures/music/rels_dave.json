@@ -1,0 +1,26 @@
+{
+	"release-count": 3,
+	"releases": [
+		{
+			"id": "630ffe0a-8678-41aa-a044-2123d97cc3e0",
+			"date": "2019-03-08",
+			"status": "Official",
+			"media": [{ "track-count": 11 }],
+			"label-info": [{ "label": { "name": "Neighbourhood Recordings" } }]
+		},
+		{
+			"id": "6c1504bf-e940-45f0-8c0d-a394e11d047e",
+			"date": "2019-03-08",
+			"status": "Official",
+			"media": [{ "track-count": 11 }],
+			"label-info": [{ "label": { "name": "Neighbourhood Recordings" } }]
+		},
+		{
+			"id": "d07bd67c-38c4-4172-b66c-873a88c71c79",
+			"date": "2019-03-08",
+			"status": "Official",
+			"media": [{ "track-count": 11 }],
+			"label-info": [{ "label": { "name": "Neighbourhood Recordings" } }]
+		}
+	]
+}

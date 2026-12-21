@@ -67,6 +67,15 @@ export interface Link {
 	listens: { count: number; last: string | null; thoughts: string | null };
 	/** An album's artist. */
 	artist: string | null;
+	/** What MusicBrainz or Deezer knows about an album (null until looked up). */
+	album: {
+		status: "pending" | "found" | "none" | "failed" | "cleared";
+		source: "musicbrainz" | "deezer" | null;
+		year: number | null;
+		tracks: number | null;
+		label: string | null;
+		url: string | null;
+	} | null;
 	snippet?: string | null;
 }
 

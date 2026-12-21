@@ -1,0 +1,102 @@
+{
+	"created": "2026-12-21T12:02:52.495Z",
+	"count": 1,
+	"offset": 0,
+	"artists": [
+		{
+			"id": "f93bac9e-b20a-403e-abc9-06a2fc151df1",
+			"type": "Person",
+			"type-id": "b6e035f4-3ce9-331c-97df-83397230b0df",
+			"score": 100,
+			"gender-id": "36d3d30a-839d-3eda-8cb3-29be4384e4a9",
+			"name": "Dave",
+			"sort-name": "Dave",
+			"gender": "male",
+			"country": "GB",
+			"area": {
+				"id": "8a754a16-0027-3a29-b6d7-2b40ea0481ed",
+				"type": "Country",
+				"type-id": "06dd0ae4-8c74-30bb-b43d-95dcedf961de",
+				"name": "United Kingdom",
+				"sort-name": "United Kingdom",
+				"life-span": {
+					"ended": null
+				}
+			},
+			"begin-area": {
+				"id": "61941444-5a83-43e2-ba48-4db7438e0f26",
+				"type": "District",
+				"type-id": "84039871-5e47-38ca-a66a-45e512c8290f",
+				"name": "Brixton",
+				"sort-name": "Brixton",
+				"life-span": {
+					"ended": null
+				}
+			},
+			"disambiguation": "UK rapper Santan Dave",
+			"life-span": {
+				"begin": "1998-06-05",
+				"ended": null
+			},
+			"aliases": [
+				{
+					"sort-name": "David Orobosa Michael Omoregie",
+					"type-id": "d4dcd0c0-b341-3612-a332-c0ce797b25cf",
+					"name": "David Orobosa Michael Omoregie",
+					"locale": null,
+					"type": "Legal name",
+					"primary": null,
+					"begin-date": null,
+					"end-date": null
+				},
+				{
+					"sort-name": "David Orobosa Omoregie",
+					"type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+					"name": "David Orobosa Omoregie",
+					"locale": null,
+					"type": "Search hint",
+					"primary": null,
+					"begin-date": null,
+					"end-date": null
+				},
+				{
+					"sort-name": "Santan Dave",
+					"type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+					"name": "Santan Dave",
+					"locale": null,
+					"type": "Search hint",
+					"primary": null,
+					"begin-date": null,
+					"end-date": null
+				},
+				{
+					"sort-name": "Omoregie, David",
+					"name": "David Omoregie",
+					"locale": null,
+					"type": null,
+					"primary": null,
+					"begin-date": null,
+					"end-date": null
+				}
+			],
+			"tags": [
+				{
+					"count": 1,
+					"name": "rap"
+				},
+				{
+					"count": 3,
+					"name": "hip hop"
+				},
+				{
+					"count": 2,
+					"name": "uk drill"
+				},
+				{
+					"count": 0,
+					"name": "vyrzukhisuc-artiest"
+				}
+			]
+		}
+	]
+}
