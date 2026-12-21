@@ -63,11 +63,35 @@ export interface Link {
 	kept: Kept | null;
 	/** Ids of the collections it's in. */
 	collections: string[];
-	/** YYYY-MM-DD: when it was listened to, watched or read. */
-	doneOn: string | null;
+	/** Times it was listened to (watched, read). */
+	listens: { count: number; last: string | null; thoughts: string | null };
 	/** An album's artist. */
 	artist: string | null;
 	snippet?: string | null;
+}
+
+/** One time it was listened to, watched or read. */
+export interface Listen {
+	id: string;
+	linkId: string;
+	/** YYYY, YYYY-MM or YYYY-MM-DD; null: a while back. */
+	on: string | null;
+	thoughts: string | null;
+	device: string;
+	byChat: boolean;
+	createdAt: string;
+	updatedAt: string;
+}
+
+/** "21 Dec 2026", "May 2024", "2019", or "A while back". */
+export function roughLabel(on: string | null, short = false): string {
+	if (!on) return "A while back";
+	if (on.length === 4) return on;
+	if (on.length === 7) return monthLabel(on, short);
+	const label = dayLabel(on);
+	return short && on.startsWith(String(new Date().getFullYear()))
+		? label.replace(/ \d{4}$/, "")
+		: label;
 }
 
 /** What "done" means for a kind, or null where it doesn't apply (a site, code). */

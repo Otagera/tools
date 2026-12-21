@@ -6,6 +6,7 @@
 
 import { getDb } from "../db/index.ts";
 import { emit, newId } from "../drop/store.ts";
+import { listenIfNone } from "./listens.ts";
 import {
 	COLS,
 	changed,
@@ -41,7 +42,11 @@ const line = (s: string | null | undefined, max: number) =>
  * Keep a link, or change how it's kept. Fields left out stay as they were;
  * null clears why or moment.
  */
-export function keepLink(id: string, input: KeepInput = {}): Link | null {
+export function keepLink(
+	id: string,
+	input: KeepInput = {},
+	from: { device: string; byChat?: boolean } = { device: "Tools" },
+): Link | null {
 	const cur = getLink(id);
 	if (!cur) return null;
 	if (input.happenedOn && !validDay(input.happenedOn))
@@ -57,15 +62,25 @@ export function keepLink(id: string, input: KeepInput = {}): Link | null {
 			: (cur.kept?.moment ?? null);
 	getDb()
 		.prepare(
-			`UPDATE link SET kept_at = COALESCE(kept_at, ?), happened_on = ?, why = ?, moment = ?,
-			 done_on = COALESCE(done_on, ?), updated_at = ?
+			`UPDATE link SET kept_at = COALESCE(kept_at, ?), happened_on = ?, why = ?, moment = ?, updated_at = ?
 			 WHERE id = ?`,
 		)
-		// Keeping it means you got to it: it counts as done, that day.
-		.run(now, happenedOn, why, moment, happenedOn, now, id);
+		.run(now, happenedOn, why, moment, now, id);
+	// Keeping it means you got to it: a listen that day, if there's none.
+	if (doneWord(cur.kind)) listenIfNone(id, happenedOn, from);
 	changed(id);
 	return getLink(id);
 }
+
+/** Kinds you listen to, watch or read: the ones with listens. */
+export const doneWord = (kind: string | null): string | null =>
+	kind === "music"
+		? "Listened"
+		: kind === "video" || kind === "film"
+			? "Watched"
+			: kind === "book" || kind === "article" || kind === "pdf"
+				? "Read"
+				: null;
 
 /** Back to an ordinary link. Its collections are left alone. */
 export function unkeepLink(id: string): Link | null {

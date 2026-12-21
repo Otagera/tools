@@ -18,7 +18,7 @@
  *   GET    /api/push/key | POST /api/push/subscribe | /unsubscribe | /test
  *   GET    /api/tokens | POST /api/tokens {name, device} | DELETE /api/tokens/:id   (browser only)
  *   GET    /api/oauth/grants | DELETE /api/oauth/grants/:id    apps connected over OAuth (browser only)
- *   GET    /api/links?q=&tag=&site=&kind=&done=&limit=&offset=    search (newest first without q; done=1 newest done first)
+ *   GET    /api/links?q=&tag=&site=&kind=&limit=&offset=    search (newest first without q)
  *   POST   /api/links            {url, title?, note?, tags?}  -> {link, existed}
  *   POST   /api/links/import     {links: [{url, title?, tags?, addedAt?}]}
  *   GET    /api/links/tags | GET /api/links/kinds
@@ -26,7 +26,10 @@
  *   GET    /api/links/:id | PATCH {title?, note?, tags?, artist?} | DELETE
  *   POST   /api/links/:id/refetch
  *   PUT    /api/links/:id/keep  {happenedOn?, why?, moment?}  keep it | DELETE: unkeep
- *   PUT    /api/links/:id/done  {day?}  listened, watched or read | DELETE: not yet
+ *   GET    /api/links/:id/listens | POST {on?, thoughts?}   on: YYYY[-MM[-DD]], null: a while back, left out: today
+ *   PATCH  /api/listens/:id {on?, thoughts?} | DELETE
+ *   GET    /api/albums?status=&artist=&year=&q=&limit=&offset=   music links by newest listen, + filter counts
+ *   POST   /api/artists/rename {from, to}   one name for all an artist's albums
  *   GET    /api/kept?year=&limit=&offset=   kept links by when they happened, + years
  *   GET    /api/collections | POST {name, linkId?}
  *   GET    /api/collections/:id | PATCH {name?, order?} | DELETE (links stay)
@@ -84,6 +87,16 @@ import {
 	validDay,
 } from "./links/kept.ts";
 import {
+	ALBUM_STATUSES,
+	type AlbumStatus,
+	addListen,
+	deleteListen,
+	listAlbums,
+	listListens,
+	renameArtist,
+	updateListen,
+} from "./links/listens.ts";
+import {
 	fewerLikeThis,
 	listMemories,
 	markCollectionOpened,
@@ -105,7 +118,6 @@ import {
 	LinkError,
 	linkCount,
 	linkImagePath,
-	markDone,
 	saveLink,
 	searchLinks,
 	tagCounts,
@@ -355,12 +367,6 @@ async function route(req: Request): Promise<Response> {
 					tag: p.get("tag") ?? undefined,
 					site: p.get("site") ?? undefined,
 					kind: p.get("kind") ?? undefined,
-					done:
-						p.get("done") === "1"
-							? true
-							: p.get("done") === "0"
-								? false
-								: undefined,
 					limit: Number(p.get("limit")) || undefined,
 					offset: Number(p.get("offset")) || undefined,
 				}),
@@ -436,20 +442,19 @@ async function route(req: Request): Promise<Response> {
 		if (id && parts[2] === "keep" && (m === "PUT" || m === "DELETE")) {
 			const link =
 				m === "PUT"
-					? keepLink(id, keepInput(await body<KeepBody>(req)))
+					? keepLink(id, keepInput(await body<KeepBody>(req)), { device })
 					: unkeepLink(id);
 			return link ? json(link) : json({ error: "Not found." }, 404);
 		}
-		if (id && parts[2] === "done" && (m === "PUT" || m === "DELETE")) {
-			let day: string | null = null;
-			if (m === "PUT") {
-				const b = await body<{ day: string }>(req);
-				if (typeof b.day === "string" && b.day && !validDay(b.day))
-					return json({ error: "That date doesn't look right." }, 400);
-				day = typeof b.day === "string" && b.day ? b.day : "";
+		if (id && parts[2] === "listens") {
+			if (m === "GET") return json(listListens(id));
+			if (m === "POST") {
+				const b = await body<{ on: string | null; thoughts: string | null }>(
+					req,
+				);
+				const listen = addListen(id, b, { device });
+				return listen ? json(listen, 201) : json({ error: "Not found." }, 404);
 			}
-			const link = markDone(id, day);
-			return link ? json(link) : json({ error: "Not found." }, 404);
 		}
 		if (id && parts[2] === "opened" && m === "POST") {
 			markOpened(id);
@@ -460,6 +465,39 @@ async function route(req: Request): Promise<Response> {
 			enqueueFetch(id);
 			return json({ ok: true });
 		}
+	}
+
+	// ---- listens, albums, artists
+	if (parts[0] === "listens" && parts[1] && !parts[2]) {
+		if (m === "PATCH") {
+			const b = await body<{ on: string | null; thoughts: string | null }>(req);
+			const listen = updateListen(parts[1], b);
+			return listen ? json(listen) : json({ error: "Not found." }, 404);
+		}
+		if (m === "DELETE")
+			return deleteListen(parts[1])
+				? json({ ok: true })
+				: json({ error: "Not found." }, 404);
+	}
+	if (parts[0] === "albums" && !parts[1] && m === "GET") {
+		const p = url.searchParams;
+		const status = p.get("status") as AlbumStatus | null;
+		return json(
+			listAlbums({
+				status: status && ALBUM_STATUSES.includes(status) ? status : undefined,
+				artist: p.get("artist") ?? undefined,
+				year: p.get("year") ?? undefined,
+				q: p.get("q") ?? undefined,
+				limit: Number(p.get("limit")) || undefined,
+				offset: Number(p.get("offset")) || undefined,
+			}),
+		);
+	}
+	if (parts[0] === "artists" && parts[1] === "rename" && m === "POST") {
+		const b = await body<{ from: string; to: string }>(req);
+		return json({
+			renamed: renameArtist(String(b.from ?? ""), String(b.to ?? "")),
+		});
 	}
 
 	// ---- kept and collections

@@ -99,6 +99,13 @@ test("initialize and list the tools", async () => {
 			"links_keep",
 			"links_save",
 			"links_search",
+			"collection_remove",
+			"link_update",
+			"albums_list",
+			"listen_add",
+			"listen_edit",
+			"listen_delete",
+			"artist_rename",
 		].sort(),
 	);
 });
@@ -188,4 +195,57 @@ test("drop: send text, list, get an image and a text file", async () => {
 
 	const gotText = await call("drop_get", { id: sent.id });
 	assert.equal(firstJson(gotText).text, "ls -la");
+});
+
+test("albums: listens from a chat are marked; edit, merge, list", async () => {
+	const parse = (r: { content: Content[] }) =>
+		JSON.parse((r.content[0] as { text: string }).text);
+	const saved = parse(
+		await call("links_save", {
+			url: "https://music.youtube.com/playlist?list=OLAK_mcp",
+		}),
+	);
+	const id = saved.link.id as string;
+	await call("link_update", { id, artist: "Dave" });
+
+	const added = parse(
+		await call("listen_add", {
+			link_ids: [id, "nope"],
+			on: "2023",
+			thoughts: "Their words",
+		}),
+	);
+	assert.equal(added.added.length, 1);
+	assert.equal(added.added[0].fromChat, true);
+	assert.equal(added.added[0].on, "2023");
+	assert.deepEqual(added.missing, ["nope"]);
+
+	const bad = await call("listen_add", { link_ids: [id], on: "2023-13" });
+	assert.equal(bad.isError, true);
+
+	const lid = added.added[0].id as string;
+	assert.equal(
+		parse(await call("listen_edit", { id: lid, on: null })).on,
+		null,
+	);
+	const got = parse(await call("links_get", { id }));
+	assert.equal(got.listenLog[0].thoughts, "Their words");
+
+	assert.equal(
+		parse(await call("artist_rename", { from: "dave", to: "Santan Dave" }))
+			.renamed,
+		1,
+	);
+	const list = parse(await call("albums_list", { artist: "Santan Dave" }));
+	assert.deepEqual(
+		list.albums.map((a: { id: string }) => a.id),
+		[id],
+	);
+	assert.equal(list.albums[0].listens.count, 1);
+
+	parse(await call("listen_delete", { id: lid }));
+	assert.equal(
+		parse(await call("albums_list", { status: "later" })).albums.length >= 1,
+		true,
+	);
 });

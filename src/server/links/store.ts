@@ -47,12 +47,20 @@ export interface Link {
 	kept: Kept | null;
 	/** Ids of the collections it's in. */
 	collections: string[];
-	/** YYYY-MM-DD: when it was listened to, watched or read. */
-	doneOn: string | null;
+	/** Times it was listened to (watched, read): how many, the latest. */
+	listens: ListenSummary;
 	/** An album's artist. */
 	artist: string | null;
 	/** Search results only: the matching bit of the page, with [ ] around hits. */
 	snippet?: string | null;
+}
+
+export interface ListenSummary {
+	count: number;
+	/** The newest listen's rough date (YYYY, YYYY-MM or YYYY-MM-DD), or null. */
+	last: string | null;
+	/** The newest thoughts written on a listen. */
+	thoughts: string | null;
 }
 
 export interface Kept {
@@ -85,13 +93,23 @@ export interface Row {
 	why: string | null;
 	moment: string | null;
 	in_collections: string | null;
-	done_on: string | null;
+	listen_count: number;
+	listen_last: string | null;
+	listen_thoughts: string | null;
 	artist: string | null;
 	snippet?: string | null;
 }
 
-export const COLS =
-	"l.id, l.url, l.title, l.description, l.site, l.icon, l.kind, l.image, l.note, l.tags, l.fetch_status, l.fetch_error, l.device, l.created_at, l.updated_at, l.kept_at, l.happened_on, l.why, l.moment, l.done_on, l.artist, (SELECT group_concat(ci.collection_id) FROM collection_item ci WHERE ci.link_id = l.id) AS in_collections";
+/** Newest first, rough dates placed sensibly; see sortKey in listens.ts. */
+const LISTEN_ORDER =
+	"ORDER BY CASE length(x.on_day) WHEN 7 THEN x.on_day || '-99' WHEN 4 THEN x.on_day || '-00-00' ELSE x.on_day END DESC NULLS LAST, x.created_at DESC";
+const LISTEN_COLS = [
+	"(SELECT COUNT(*) FROM listen x WHERE x.link_id = l.id) AS listen_count",
+	`(SELECT x.on_day FROM listen x WHERE x.link_id = l.id ${LISTEN_ORDER} LIMIT 1) AS listen_last`,
+	`(SELECT x.thoughts FROM listen x WHERE x.link_id = l.id AND x.thoughts IS NOT NULL ${LISTEN_ORDER} LIMIT 1) AS listen_thoughts`,
+].join(", ");
+
+export const COLS = `l.id, l.url, l.title, l.description, l.site, l.icon, l.kind, l.image, l.note, l.tags, l.fetch_status, l.fetch_error, l.device, l.created_at, l.updated_at, l.kept_at, l.happened_on, l.why, l.moment, l.artist, (SELECT group_concat(ci.collection_id) FROM collection_item ci WHERE ci.link_id = l.id) AS in_collections, ${LISTEN_COLS}`;
 
 export const toLink = (r: Row): Link => ({
 	id: r.id,
@@ -121,7 +139,11 @@ export const toLink = (r: Row): Link => ({
 			}
 		: null,
 	collections: r.in_collections ? r.in_collections.split(",") : [],
-	doneOn: r.done_on,
+	listens: {
+		count: Number(r.listen_count ?? 0),
+		last: r.listen_last ?? null,
+		thoughts: r.listen_thoughts ?? null,
+	},
 	artist: r.artist,
 	...(r.snippet !== undefined ? { snippet: r.snippet } : {}),
 });
@@ -197,8 +219,6 @@ export function searchLinks(opts: {
 	tag?: string;
 	site?: string;
 	kind?: string;
-	/** Only done (newest done first), or only not done yet. */
-	done?: boolean;
 	limit?: number;
 	offset?: number;
 }): { links: Link[]; more: boolean } {
@@ -219,22 +239,22 @@ export function searchLinks(opts: {
 		where.push("l.kind = ?");
 		args.push(opts.kind);
 	}
-	if (opts.done !== undefined)
-		where.push(opts.done ? "l.done_on IS NOT NULL" : "l.done_on IS NULL");
 	let sql: string;
 	if (fts) {
-		// Weights per column: title, description, note, tags, url, content, why, moment.
-		// The page text's snippet, unless the hit was only in why or moment.
+		// Weights per column: title, description, note, tags, url, content, why,
+		// moment, thoughts. The page text's snippet, unless the hit was only
+		// in what you wrote (why, moment, thoughts).
 		sql = `SELECT ${COLS}, snippet(link_fts, 5, '[', ']', '…', 14) AS snippet,
 		         snippet(link_fts, 6, '[', ']', '…', 14) AS snippet_why,
-		         snippet(link_fts, 7, '[', ']', '…', 14) AS snippet_moment
+		         snippet(link_fts, 7, '[', ']', '…', 14) AS snippet_moment,
+		         snippet(link_fts, 8, '[', ']', '…', 14) AS snippet_thoughts
 		       FROM link_fts JOIN link l ON l.rowid = link_fts.rowid
 		       WHERE link_fts MATCH ? ${where.length ? `AND ${where.join(" AND ")}` : ""}
-		       ORDER BY bm25(link_fts, 10, 3, 6, 6, 3, 1, 6, 5) LIMIT ? OFFSET ?`;
+		       ORDER BY bm25(link_fts, 10, 3, 6, 6, 3, 1, 6, 5, 6) LIMIT ? OFFSET ?`;
 		args.unshift(fts);
 	} else {
 		sql = `SELECT ${COLS} FROM link l ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
-		       ORDER BY ${opts.done ? "l.done_on DESC, " : ""}l.created_at DESC, l.id DESC LIMIT ? OFFSET ?`;
+		       ORDER BY l.created_at DESC, l.id DESC LIMIT ? OFFSET ?`;
 	}
 	args.push(limit + 1, offset);
 	const rows = getDb()
@@ -242,14 +262,17 @@ export function searchLinks(opts: {
 		.all(...args) as unknown as (Row & {
 		snippet_why?: string | null;
 		snippet_moment?: string | null;
+		snippet_thoughts?: string | null;
 	})[];
 	for (const r of rows) {
 		if (fts && !r.snippet?.includes("["))
 			r.snippet =
-				[r.snippet_why, r.snippet_moment].find((x) => x?.includes("[")) ??
-				r.snippet;
+				[r.snippet_why, r.snippet_moment, r.snippet_thoughts].find((x) =>
+					x?.includes("["),
+				) ?? r.snippet;
 		delete r.snippet_why;
 		delete r.snippet_moment;
+		delete r.snippet_thoughts;
 	}
 	return { links: rows.slice(0, limit).map(toLink), more: rows.length > limit };
 }
@@ -321,7 +344,7 @@ export function saveLink(input: {
 }): { link: Link; existed: boolean } {
 	const r = saveLinkOnly(input);
 	if (input.keep) {
-		keepLink(r.link.id, input.keep);
+		keepLink(r.link.id, input.keep, { device: input.device });
 		return { ...r, link: getLink(r.link.id) as Link };
 	}
 	return r;
@@ -415,20 +438,6 @@ export function updateLink(
 			"UPDATE link SET title = ?, note = ?, tags = ?, artist = ?, updated_at = ? WHERE id = ?",
 		)
 		.run(title, note, packTags(tags), artist, new Date().toISOString(), id);
-	changed(id);
-	return getLink(id);
-}
-
-/**
- * Mark it listened to, watched or read on a day (today by default), or not
- * (null). Apart from keeping: a record of everything, not only what stood out.
- */
-export function markDone(id: string, day?: string | null): Link | null {
-	if (!getLink(id)) return null;
-	const now = new Date().toISOString();
-	getDb()
-		.prepare("UPDATE link SET done_on = ?, updated_at = ? WHERE id = ?")
-		.run(day === null ? null : day || now.slice(0, 10), now, id);
 	changed(id);
 	return getLink(id);
 }

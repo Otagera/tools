@@ -66,12 +66,21 @@ function useTileLines() {
 				);
 			})
 			.catch(() => {});
-		api<{ links: SavedLink[]; more: boolean }>(
-			"/api/links?kind=music&done=0&limit=99",
+		api<{ albums: SavedLink[]; counts: { all: number; later: number } }>(
+			"/api/albums?limit=60",
 		)
 			.then((r) => {
-				const n = r.links.length;
-				setAlbums(n ? `${n}${r.more ? "+" : ""} to listen` : "Nothing waiting");
+				const month = new Date().toISOString().slice(0, 7);
+				const n = r.albums.filter((l) =>
+					l.listens.last?.startsWith(month),
+				).length;
+				setAlbums(
+					n
+						? `${n} heard this month`
+						: r.counts.all
+							? `${r.counts.all} albums`
+							: "What you've heard",
+				);
 			})
 			.catch(() => {});
 	}, []);

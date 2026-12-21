@@ -4,7 +4,6 @@ import { api } from "../lib/drop.ts";
 import {
 	type Collection,
 	dayLabel,
-	doneWord,
 	type Link,
 	momentHint,
 	momentUrl,
@@ -13,57 +12,6 @@ import {
 } from "../lib/links.ts";
 import { Icon } from "./icons.tsx";
 import { useCollections } from "./KeptSidebar.tsx";
-
-/**
- * In a link's details: listened, watched or read, and when. A record of
- * everything got to, apart from keeping (only what stood out).
- */
-export function DoneRow({
-	link,
-	onChanged,
-}: {
-	link: Link;
-	onChanged: (next: Link) => void;
-}) {
-	const word = doneWord(link.kind);
-	if (!word) return null;
-	const set = async (done: boolean) =>
-		onChanged(
-			await api<Link>(`/api/links/${link.id}/done`, {
-				method: done ? "PUT" : "DELETE",
-				json: done ? { day: today() } : undefined,
-			}),
-		);
-	if (!link.doneOn)
-		return (
-			<button
-				type="button"
-				className="btn flex items-center justify-center gap-2 py-3 text-[15px]"
-				style={{ background: "var(--field)", color: "var(--text)" }}
-				onClick={() => set(true)}
-			>
-				<Icon name="check" size={18} strokeWidth={2.4} />
-				{word}
-				<span className="text-[13px] font-normal faint">· today</span>
-			</button>
-		);
-	return (
-		<div className="flex items-center gap-2 px-1 text-[14px]">
-			<span style={{ color: "var(--accent-text)" }}>
-				<Icon name="check" size={18} strokeWidth={2.4} />
-			</span>
-			<span className="font-semibold">{word}</span>
-			<span className="muted">{dayLabel(link.doneOn)}</span>
-			<button
-				type="button"
-				className="ml-auto text-[13px] faint hover:underline"
-				onClick={() => set(false)}
-			>
-				Not yet
-			</button>
-		</div>
-	);
-}
 
 /** In a link's details: keep it, or show how it's kept. */
 export function KeepPanel({

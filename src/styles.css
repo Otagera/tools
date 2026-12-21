@@ -305,13 +305,13 @@ body {
 
 .chip-accent,
 .chip[aria-pressed="true"] {
-	color: #fff;
 	background: var(--text);
 	box-shadow: none;
 }
 
-:root[data-theme="dark"] .chip-accent,
-:root[data-theme="dark"] .chip[aria-pressed="true"] {
+/* Selected chips: the page's colour on the text colour, in either theme. */
+.chip-accent,
+.chip[aria-pressed="true"] {
 	color: var(--bg);
 }
 

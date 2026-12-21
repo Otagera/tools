@@ -1,12 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon, KindIcon } from "../components/icons.tsx";
-import {
-	CollectionsField,
-	DoneRow,
-	KeepPanel,
-} from "../components/KeepPanel.tsx";
+import { CollectionsField, KeepPanel } from "../components/KeepPanel.tsx";
 import { useFacets } from "../components/LinksFilters.tsx";
+import { ListensPanel } from "../components/Listens.tsx";
 import { TagInput } from "../components/TagInput.tsx";
 import { api } from "../lib/drop.ts";
 import {
@@ -623,6 +620,12 @@ function LinkDetail({
 	const [editing, setEditing] = useState(false);
 	const [title, setTitle] = useState(link.title ?? "");
 	const [artist, setArtist] = useState(link.artist ?? "");
+	const [allTheirs, setAllTheirs] = useState(true);
+	const renaming =
+		link.kind === "music" &&
+		!!link.artist &&
+		!!artist.trim() &&
+		artist.trim() !== link.artist;
 	const [note, setNote] = useState(link.note ?? "");
 	const [tags, setTags] = useState(link.tags.join(", "));
 	const [flash, setFlash] = useState<string | null>(null);
@@ -635,6 +638,12 @@ function LinkDetail({
 	};
 
 	async function save() {
+		// One name for every album of theirs ("Dave" into "Santan Dave").
+		if (renaming && allTheirs)
+			await api("/api/artists/rename", {
+				method: "POST",
+				json: { from: link.artist, to: artist },
+			});
 		const next = await api<Link>(`/api/links/${link.id}`, {
 			method: "PATCH",
 			json: { title, note, tags, ...(kind === "music" ? { artist } : {}) },
@@ -726,6 +735,16 @@ function LinkDetail({
 							onChange={(e) => setArtist(e.target.value)}
 						/>
 					)}
+					{renaming && (
+						<label className="flex items-center gap-2 px-1 text-[13.5px] muted">
+							<input
+								type="checkbox"
+								checked={allTheirs}
+								onChange={(e) => setAllTheirs(e.target.checked)}
+							/>
+							Use “{artist.trim()}” for all of {link.artist}’s albums
+						</label>
+					)}
 					<textarea
 						className="field min-h-[80px] px-3 py-2 text-[15px]"
 						aria-label="Note"
@@ -811,7 +830,7 @@ function LinkDetail({
 				{flash}
 			</p>
 
-			{!editing && <DoneRow link={link} onChanged={onChanged} />}
+			{!editing && <ListensPanel link={link} onChanged={onChanged} />}
 			{!editing && <KeepPanel link={link} onChanged={onChanged} />}
 
 			{link.note && !editing && (

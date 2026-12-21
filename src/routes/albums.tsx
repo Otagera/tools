@@ -5,121 +5,306 @@ import { Icon } from "../components/icons.tsx";
 import { useLiveReload } from "../components/KeptSidebar.tsx";
 import { api } from "../lib/drop.ts";
 import {
-	byDayMonth,
-	dayLabel,
 	monthLabel,
 	noteOpened,
+	roughLabel,
 	type Link as SavedLink,
 	today,
 } from "../lib/links.ts";
 
 /**
- * Albums: the music links, as a list to get to and a record of what was
- * heard and when. Kept is still where the ones that stood out go.
+ * Albums: every album heard, newest listen first, with the thoughts from
+ * each listen. And the ones not listened to yet. Kept is still where the
+ * ones that stood out go.
  */
 
+const STATUSES = ["all", "later", "listened", "nothoughts", "kept"] as const;
+type Status = (typeof STATUSES)[number];
+const STATUS_LABEL: Record<Status, string> = {
+	all: "All",
+	later: "To listen",
+	listened: "Listened",
+	nothoughts: "No thoughts yet",
+	kept: "Kept",
+};
+
 interface Search {
-	tab?: "listened";
+	status?: Exclude<Status, "all">;
+	artist?: string;
+	year?: string;
+	q?: string;
 }
 
 export const Route = createFileRoute("/albums")({
-	validateSearch: (s: Record<string, unknown>): Search =>
-		s.tab === "listened" ? { tab: "listened" } : {},
+	validateSearch: (s: Record<string, unknown>): Search => {
+		const out: Search = {};
+		if (STATUSES.includes(s.status as Status) && s.status !== "all")
+			out.status = s.status as Search["status"];
+		if (typeof s.artist === "string" && s.artist) out.artist = s.artist;
+		const year = String(s.year ?? "");
+		if (/^\d{4}$/.test(year)) out.year = year;
+		if (typeof s.q === "string" && s.q) out.q = s.q;
+		return out;
+	},
 	component: AlbumsPage,
 });
 
-type List = { links: SavedLink[]; more: boolean };
+interface Albums {
+	albums: SavedLink[];
+	more: boolean;
+	counts: Record<Status, number>;
+	artists: { name: string; count: number }[];
+	years: { year: string; count: number }[];
+}
 
-function useAlbums() {
-	const [later, setLater] = useState<List | null>(null);
-	const [done, setDone] = useState<List | null>(null);
+function useAlbums(search: Search) {
+	const [data, setData] = useState<Albums | null>(null);
+	const qs = new URLSearchParams(
+		Object.entries(search).filter(([, v]) => v) as [string, string][],
+	).toString();
 	const load = useCallback(() => {
-		api<List>("/api/links?kind=music&done=0&limit=200")
-			.then(setLater)
-			.catch(() => setLater({ links: [], more: false }));
-		api<List>("/api/links?kind=music&done=1&limit=200")
-			.then(setDone)
-			.catch(() => setDone({ links: [], more: false }));
-	}, []);
+		api<Albums>(`/api/albums?limit=500${qs ? `&${qs}` : ""}`)
+			.then(setData)
+			.catch(() => {});
+	}, [qs]);
 	useEffect(load, [load]);
 	useLiveReload(load);
-	return { later, done, reload: load };
+	return { data, reload: load };
 }
 
 function AlbumsPage() {
-	const { tab } = Route.useSearch();
+	const search = Route.useSearch();
 	const navigate = useNavigate({ from: "/albums" });
-	const { later, done, reload } = useAlbums();
-	const listened = tab === "listened";
+	const { data, reload } = useAlbums(search);
+	const set = useCallback(
+		(patch: Partial<Search>) =>
+			navigate({ search: (s) => ({ ...s, ...patch }), replace: true }),
+		[navigate],
+	);
+	const setQ = useCallback((q: string) => set({ q: q || undefined }), [set]);
 
-	async function mark(id: string, on: boolean) {
-		await api(`/api/links/${id}/done`, {
-			method: on ? "PUT" : "DELETE",
-			json: on ? { day: today() } : undefined,
+	async function listened(id: string) {
+		await api(`/api/links/${id}/listens`, {
+			method: "POST",
+			json: { on: today() },
 		});
 		reload();
 	}
 
+	const filtered = !!(
+		search.status ||
+		search.artist ||
+		search.year ||
+		search.q
+	);
+
 	return (
-		<div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 pt-6 pb-10 min-[60rem]:px-10 min-[60rem]:pt-10">
-			<header className="flex flex-wrap items-end gap-x-6 gap-y-3">
-				<div>
-					<h1 className="page-title">Albums</h1>
-					<p className="mt-1 text-[14px] muted">
-						What to listen to, and everything you've heard
-					</p>
-				</div>
-				<div
-					role="tablist"
-					aria-label="Show"
-					className="ml-auto flex rounded-[10px] p-0.5"
-					style={{ background: "var(--field)" }}
-				>
-					{(
-						[
-							["To listen", undefined, later],
-							["Listened", "listened", done],
-						] as const
-					).map(([label, t, list]) => {
-						const on = tab === t;
-						return (
+		<div className="mx-auto flex max-w-5xl flex-col gap-5 px-4 pt-6 pb-10 min-[60rem]:px-10 min-[60rem]:pt-10">
+			<header>
+				<h1 className="page-title">Albums</h1>
+				<p className="mt-1 text-[14px] muted">
+					Everything you've heard, and what you thought each time
+				</p>
+			</header>
+
+			<AddAlbum onAdded={reload} />
+
+			<div className="flex flex-col gap-2.5">
+				<SearchBox value={search.q ?? ""} onChange={setQ} />
+				<ChipRow label="Status">
+					{STATUSES.map((s) => (
+						<button
+							key={s}
+							type="button"
+							className="chip shrink-0"
+							aria-pressed={(search.status ?? "all") === s}
+							onClick={() => set({ status: s === "all" ? undefined : s })}
+						>
+							{STATUS_LABEL[s]}
+							{data && (
+								<span className="tnum ml-1 font-normal opacity-60">
+									{data.counts[s]}
+								</span>
+							)}
+						</button>
+					))}
+				</ChipRow>
+				{!!data?.artists.length && (
+					<ChipRow label="Artist">
+						<button
+							type="button"
+							className="chip shrink-0"
+							aria-pressed={!search.artist}
+							onClick={() => set({ artist: undefined })}
+						>
+							All artists
+						</button>
+						{data.artists.map((a) => (
 							<button
-								key={label}
+								key={a.name}
 								type="button"
-								role="tab"
-								aria-selected={on}
-								className="rounded-[8px] px-4 py-1.5 text-[13.5px] font-semibold"
-								style={
-									on
-										? { background: "var(--card)", boxShadow: "var(--shadow)" }
-										: { color: "var(--text-2)" }
+								className="chip shrink-0"
+								aria-pressed={
+									search.artist?.toLowerCase() === a.name.toLowerCase()
 								}
-								onClick={() => navigate({ search: t ? { tab: t } : {} })}
+								onClick={() => set({ artist: a.name })}
 							>
-								{label}
-								{list && (
-									<span className="tnum ml-1.5 font-normal faint">
-										{list.links.length}
-										{list.more ? "+" : ""}
+								{a.name}
+								{a.count > 1 && (
+									<span className="tnum ml-1 font-normal opacity-60">
+										{a.count}
 									</span>
 								)}
 							</button>
-						);
-					})}
-				</div>
-			</header>
+						))}
+					</ChipRow>
+				)}
+				{!!data && data.years.length > 1 && (
+					<ChipRow label="Year listened">
+						<button
+							type="button"
+							className="chip shrink-0"
+							aria-pressed={!search.year}
+							onClick={() => set({ year: undefined })}
+						>
+							Any year
+						</button>
+						{data.years.map((y) => (
+							<button
+								key={y.year}
+								type="button"
+								className="chip tnum shrink-0"
+								aria-pressed={search.year === y.year}
+								onClick={() => set({ year: y.year })}
+							>
+								{y.year}
+							</button>
+						))}
+					</ChipRow>
+				)}
+			</div>
 
-			{listened ? (
-				done && <Listened links={done.links} onUndo={(id) => mark(id, false)} />
-			) : (
-				<>
-					<AddAlbum onAdded={reload} />
-					{later && (
-						<ToListen links={later.links} onDone={(id) => mark(id, true)} />
+			{data && data.albums.length === 0 && (
+				<p className="py-12 text-center text-[14px] leading-relaxed muted">
+					{filtered ? (
+						<>
+							Nothing matches.{" "}
+							<button
+								type="button"
+								className="underline"
+								onClick={() => navigate({ search: {}, replace: true })}
+							>
+								Show all albums
+							</button>
+						</>
+					) : (
+						<>
+							No albums yet.
+							<br />
+							Paste an album link above, or share one to Tools from your phone.
+						</>
 					)}
-				</>
+				</p>
 			)}
+
+			{data &&
+				groups(data.albums).map((g) => (
+					<section key={g.key} aria-label={g.label}>
+						<h2 className="label mb-3 flex items-center gap-3">
+							{g.label} · {g.items.length}
+							<span
+								className="h-px flex-1"
+								style={{ background: "var(--hairline)" }}
+							/>
+						</h2>
+						<div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-[repeat(auto-fill,minmax(168px,1fr))]">
+							{g.items.map((l) => (
+								<AlbumCard
+									key={l.id}
+									link={l}
+									onArtist={(artist) => set({ artist })}
+									onListened={() => listened(l.id)}
+								/>
+							))}
+						</div>
+					</section>
+				))}
 		</div>
+	);
+}
+
+/** By the newest listen's month; a year-only one by its year; then the rest. */
+function groups(albums: SavedLink[]) {
+	const out: { key: string; label: string; items: SavedLink[] }[] = [];
+	for (const l of albums) {
+		const last = l.listens.last;
+		const key = !l.listens.count
+			? "later"
+			: !last
+				? "undated"
+				: last.length === 4
+					? last
+					: last.slice(0, 7);
+		const label =
+			key === "later"
+				? "To listen"
+				: key === "undated"
+					? "A while back"
+					: key.length === 4
+						? `${key}, sometime`
+						: monthLabel(key);
+		const g = out[out.length - 1];
+		if (g?.key === key) g.items.push(l);
+		else out.push({ key, label, items: [l] });
+	}
+	return out;
+}
+
+function ChipRow({
+	label,
+	children,
+}: {
+	label: string;
+	children: React.ReactNode;
+}) {
+	return (
+		<div
+			data-label={label}
+			className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] min-[60rem]:mx-0 min-[60rem]:flex-wrap min-[60rem]:px-0"
+		>
+			{children}
+		</div>
+	);
+}
+
+function SearchBox({
+	value,
+	onChange,
+}: {
+	value: string;
+	onChange: (q: string) => void;
+}) {
+	const [text, setText] = useState(value);
+	useEffect(() => setText(value), [value]);
+	useEffect(() => {
+		if (text.trim() === value) return;
+		const t = setTimeout(() => onChange(text.trim()), 250);
+		return () => clearTimeout(t);
+	}, [text, value, onChange]);
+	return (
+		<label className="field flex h-11 items-center gap-2 px-3">
+			<span className="faint">
+				<Icon name="search" size={17} />
+			</span>
+			<input
+				type="search"
+				className="min-w-0 flex-1 bg-transparent text-[15px] outline-none"
+				placeholder="Search albums, artists and your thoughts"
+				aria-label="Search albums"
+				value={text}
+				onChange={(e) => setText(e.target.value)}
+			/>
+		</label>
 	);
 }
 
@@ -155,7 +340,7 @@ function AddAlbum({ onAdded }: { onAdded: () => void }) {
 	}
 
 	return (
-		<form className="-mt-1 flex flex-col gap-1.5" onSubmit={add}>
+		<form className="flex flex-col gap-1.5" onSubmit={add}>
 			<div className="flex gap-2">
 				<input
 					className="field h-11 min-w-0 flex-1 px-3 text-[15px]"
@@ -182,112 +367,17 @@ function AddAlbum({ onAdded }: { onAdded: () => void }) {
 	);
 }
 
-function ToListen({
-	links,
-	onDone,
-}: {
-	links: SavedLink[];
-	onDone: (id: string) => void;
-}) {
-	if (!links.length)
-		return (
-			<p className="py-12 text-center text-[14px] leading-relaxed muted">
-				Nothing waiting.
-				<br />
-				Paste an album link above, or share one to Tools from your phone.
-			</p>
-		);
-	return (
-		<Grid>
-			{links.map((l) => (
-				<AlbumCard key={l.id} link={l}>
-					<button
-						type="button"
-						className="btn mt-2 flex w-full items-center justify-center gap-1.5 py-2 text-[13px]"
-						style={{ background: "var(--field)", color: "var(--text)" }}
-						onClick={() => onDone(l.id)}
-					>
-						<Icon name="check" size={15} strokeWidth={2.4} />
-						Listened
-					</button>
-				</AlbumCard>
-			))}
-		</Grid>
-	);
-}
-
-function Listened({
-	links,
-	onUndo,
-}: {
-	links: SavedLink[];
-	onUndo: (id: string) => void;
-}) {
-	if (!links.length)
-		return (
-			<p className="py-12 text-center text-[14px] leading-relaxed muted">
-				Nothing listened to yet.
-				<br />
-				Press <b>Listened</b> on an album when you've played it.
-			</p>
-		);
-	return (
-		<>
-			{byDayMonth(links, (l) => l.doneOn ?? "").map((g) => (
-				<section key={g.month} aria-label={monthLabel(g.month)}>
-					<h2 className="label mb-3 flex items-center gap-3">
-						{monthLabel(g.month)} · {g.items.length}{" "}
-						{g.items.length === 1 ? "album" : "albums"}
-						<span
-							className="h-px flex-1"
-							style={{ background: "var(--hairline)" }}
-						/>
-					</h2>
-					<Grid>
-						{g.items.map((l) => (
-							<AlbumCard key={l.id} link={l}>
-								<div className="mt-1 flex items-center gap-1.5 text-[12px] faint">
-									{l.kept && (
-										<span title="Kept" style={{ color: "var(--t-kept)" }}>
-											<Icon name="kept" size={12} strokeWidth={2.4} />
-										</span>
-									)}
-									<span className="tnum">
-										{dayLabel(l.doneOn ?? "").replace(/ \d{4}$/, "")}
-									</span>
-									<button
-										type="button"
-										className="ml-auto hover:underline"
-										onClick={() => onUndo(l.id)}
-									>
-										Not yet
-									</button>
-								</div>
-							</AlbumCard>
-						))}
-					</Grid>
-				</section>
-			))}
-		</>
-	);
-}
-
-function Grid({ children }: { children: React.ReactNode }) {
-	return (
-		<div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(168px,1fr))]">
-			{children}
-		</div>
-	);
-}
-
-/** The cover plays it; the title opens its details (keep, note, tags). */
+/** The cover plays it; the title opens its details (listens, thoughts, keep). */
 function AlbumCard({
 	link,
-	children,
+	onArtist,
+	onListened,
 }: {
 	link: SavedLink;
-	children?: React.ReactNode;
+	onArtist: (artist: string) => void;
+	onListened: () => void;
 }) {
+	const { count, last, thoughts } = link.listens;
 	return (
 		<article className="min-w-0">
 			<a
@@ -303,17 +393,65 @@ function AlbumCard({
 			<Link
 				to="/links"
 				search={{ id: link.id }}
-				className="mt-2.5 block no-underline"
+				className="mt-2.5 line-clamp-2 block text-[14px] leading-snug font-semibold no-underline"
 				style={{ color: "var(--text)" }}
 			>
-				<span className="line-clamp-2 text-[14px] leading-snug font-semibold">
-					{link.title ?? link.url}
-				</span>
-				<span className="one-line mt-0.5 block text-[12.5px] muted">
-					{link.artist ?? link.site}
-				</span>
+				{link.title ?? link.url}
 			</Link>
-			{children}
+			{link.artist ? (
+				<button
+					type="button"
+					className="one-line mt-0.5 block max-w-full text-left text-[12.5px] muted hover:underline"
+					onClick={() => onArtist(link.artist as string)}
+				>
+					{link.artist}
+				</button>
+			) : (
+				<span className="one-line mt-0.5 block text-[12.5px] muted">
+					{link.site}
+				</span>
+			)}
+			{count > 0 ? (
+				<>
+					<div className="mt-1 flex items-center gap-1.5 text-[12px] faint">
+						{link.kept && (
+							<span title="Kept" style={{ color: "var(--t-kept)" }}>
+								<Icon name="kept" size={12} strokeWidth={2.4} />
+							</span>
+						)}
+						<span className="tnum">{roughLabel(last, true)}</span>
+						{count > 1 && <span className="tnum">· ×{count}</span>}
+					</div>
+					{thoughts ? (
+						<Link
+							to="/links"
+							search={{ id: link.id }}
+							className="serif mt-1.5 line-clamp-3 block text-[13.5px] leading-snug no-underline muted"
+						>
+							“{thoughts}”
+						</Link>
+					) : (
+						<Link
+							to="/links"
+							search={{ id: link.id }}
+							className="mt-1.5 inline-block text-[12.5px] no-underline"
+							style={{ color: "var(--accent-text)" }}
+						>
+							+ Your thoughts
+						</Link>
+					)}
+				</>
+			) : (
+				<button
+					type="button"
+					className="btn mt-2 flex w-full items-center justify-center gap-1.5 py-2 text-[13px]"
+					style={{ background: "var(--field)", color: "var(--text)" }}
+					onClick={onListened}
+				>
+					<Icon name="check" size={15} strokeWidth={2.4} />
+					Listened today
+				</button>
+			)}
 		</article>
 	);
 }

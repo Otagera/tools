@@ -283,4 +283,62 @@ export const migrations: Array<{
 		CREATE INDEX link_kind_done ON link (kind, done_on);
 		`,
 	},
+	{
+		name: "009_listens",
+		sql: `
+		-- Each time something was listened to, watched or read, with a rough
+		-- date (YYYY, YYYY-MM or YYYY-MM-DD; NULL: a while back) and what was
+		-- thought of it then. Replaces link.done_on, which becomes the first.
+		CREATE TABLE listen (
+			id         TEXT PRIMARY KEY,
+			link_id    TEXT NOT NULL REFERENCES link (id) ON DELETE CASCADE,
+			on_day     TEXT,
+			thoughts   TEXT,
+			device     TEXT NOT NULL,
+			by_chat    INTEGER NOT NULL DEFAULT 0,  -- added from a Claude chat
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		);
+		CREATE INDEX listen_link ON listen (link_id);
+		INSERT INTO listen (id, link_id, on_day, device, created_at, updated_at)
+			SELECT lower(hex(randomblob(9))), id, done_on, device, updated_at, updated_at
+			FROM link WHERE done_on IS NOT NULL;
+		-- Kept before there were listened dates: keeping means it was got to.
+		INSERT INTO listen (id, link_id, on_day, device, created_at, updated_at)
+			SELECT lower(hex(randomblob(9))), id, happened_on, device, kept_at, kept_at
+			FROM link
+			WHERE kept_at IS NOT NULL AND done_on IS NULL
+			  AND kind IN ('music', 'video', 'film', 'book', 'article', 'pdf');
+		DROP INDEX link_kind_done;
+		ALTER TABLE link DROP COLUMN done_on;
+
+		-- All of a link's thoughts in one column, kept up to date by the app,
+		-- so search finds them (the last column: snippet 8).
+		ALTER TABLE link ADD COLUMN thoughts TEXT;
+		DROP TRIGGER link_ai;
+		DROP TRIGGER link_ad;
+		DROP TRIGGER link_au;
+		DROP TABLE link_fts;
+		CREATE VIRTUAL TABLE link_fts USING fts5(
+			title, description, note, tags, url, content, why, moment, thoughts,
+			content = 'link', content_rowid = 'rowid',
+			tokenize = 'porter unicode61 remove_diacritics 2'
+		);
+		CREATE TRIGGER link_ai AFTER INSERT ON link BEGIN
+			INSERT INTO link_fts (rowid, title, description, note, tags, url, content, why, moment, thoughts)
+			VALUES (new.rowid, new.title, new.description, new.note, replace(new.tags, ',', ' '), new.url, new.content, new.why, new.moment, new.thoughts);
+		END;
+		CREATE TRIGGER link_ad AFTER DELETE ON link BEGIN
+			INSERT INTO link_fts (link_fts, rowid, title, description, note, tags, url, content, why, moment, thoughts)
+			VALUES ('delete', old.rowid, old.title, old.description, old.note, replace(old.tags, ',', ' '), old.url, old.content, old.why, old.moment, old.thoughts);
+		END;
+		CREATE TRIGGER link_au AFTER UPDATE OF title, description, note, tags, url, content, why, moment, thoughts ON link BEGIN
+			INSERT INTO link_fts (link_fts, rowid, title, description, note, tags, url, content, why, moment, thoughts)
+			VALUES ('delete', old.rowid, old.title, old.description, old.note, replace(old.tags, ',', ' '), old.url, old.content, old.why, old.moment, old.thoughts);
+			INSERT INTO link_fts (rowid, title, description, note, tags, url, content, why, moment, thoughts)
+			VALUES (new.rowid, new.title, new.description, new.note, replace(new.tags, ',', ' '), new.url, new.content, new.why, new.moment, new.thoughts);
+		END;
+		INSERT INTO link_fts (link_fts) VALUES ('rebuild');
+		`,
+	},
 ];
