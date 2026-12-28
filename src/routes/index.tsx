@@ -5,6 +5,7 @@ import { MemoryRow, Story, useMemories } from "../components/Memories.tsx";
 import { APPS } from "../lib/apps.ts";
 import { api, type DropItem, timeAgo } from "../lib/drop.ts";
 import type { Link as SavedLink } from "../lib/links.ts";
+import type { Folder } from "../lib/research.ts";
 
 export const Route = createFileRoute("/")({
 	validateSearch: (s: Record<string, unknown>): { m?: string } =>
@@ -21,6 +22,7 @@ function useTileLines() {
 	const [links, setLinks] = useState<string | null>(null);
 	const [kept, setKept] = useState<string | null>(null);
 	const [albums, setAlbums] = useState<string | null>(null);
+	const [research, setResearch] = useState<string | null>(null);
 
 	useEffect(() => {
 		api<{ items: DropItem[] }>("/api/items?limit=1")
@@ -83,9 +85,21 @@ function useTileLines() {
 				);
 			})
 			.catch(() => {});
+		api<Folder[]>("/api/research")
+			.then((r) => {
+				const open = r.filter((f) => f.status === "open").length;
+				setResearch(
+					open
+						? `${open} to buy`
+						: r.length
+							? `${r.length} researched`
+							: "Where to buy it",
+				);
+			})
+			.catch(() => {});
 	}, []);
 
-	return { drop, links, kept, albums };
+	return { drop, links, kept, albums, research };
 }
 
 function Home() {
@@ -105,6 +119,12 @@ function Home() {
 		{ to: "/links", name: "Links", icon: "links", line: lines.links },
 		{ to: "/kept", name: "Kept", icon: "kept", line: lines.kept },
 		{ to: "/albums", name: "Albums", icon: "albums", line: lines.albums },
+		{
+			to: "/research",
+			name: "Research",
+			icon: "research",
+			line: lines.research,
+		},
 	] as const;
 
 	return (

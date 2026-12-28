@@ -123,6 +123,11 @@ const PATHS = {
 	kept: "M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.6l-5.1 2.7 1-5.7-4.1-4 5.7-.8z",
 	albums:
 		"M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+	research:
+		"M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01",
+	folder: "M3 6h6l2 2h10v11H3z",
+	spark:
+		"M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6",
 	check: "M5 12.5l4.5 4.5L19 7.5",
 	collection: "M4 9h16v11H4zM6 6h12M8 3h8",
 	up: "M6 15l6-6 6 6",
@@ -171,7 +176,9 @@ export function Icon({
 export function ToolIcon({
 	name,
 	size = 20,
-}: { name: "home" | "drop" | "links" | "kept" | "albums" | "settings" } & P) {
+}: {
+	name: "home" | "drop" | "links" | "kept" | "albums" | "research" | "settings";
+} & P) {
 	const bg = name === "home" ? "var(--accent)" : `var(--t-${name})`;
 	return (
 		<span

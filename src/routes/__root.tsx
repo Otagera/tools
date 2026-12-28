@@ -75,8 +75,12 @@ const NAV = [
 	{ to: "/links", label: "Links", icon: "links" },
 	{ to: "/kept", label: "Kept", icon: "kept" },
 	{ to: "/albums", label: "Albums", icon: "albums" },
+	{ to: "/research", label: "Research", icon: "research" },
 	{ to: "/settings", label: "Settings", icon: "settings" },
 ] as const;
+
+/** Not in the phone's tab bar: reached from Home there. */
+const ON_HOME: readonly string[] = ["/albums", "/research"];
 
 function Layout() {
 	const path = useRouterState({ select: (s) => s.location.pathname });
@@ -127,8 +131,8 @@ function Layout() {
 				<Outlet />
 			</main>
 			<nav className="tabbar" aria-label="Main">
-				{/* Five fit the phone's tab bar; Albums is on Home there. */}
-				{NAV.filter((n) => n.to !== "/albums").map((n) => (
+				{/* Five fit the phone's tab bar; the rest are on Home there. */}
+				{NAV.filter((n) => !ON_HOME.includes(n.to)).map((n) => (
 					<Link
 						key={n.to}
 						to={n.to}

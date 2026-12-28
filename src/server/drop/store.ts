@@ -105,7 +105,9 @@ export type DropEvent =
 	/** A link was saved, changed, fetched or deleted: refetch it by id. */
 	| { type: "link"; id: string }
 	/** A collection was made, renamed, reordered, filled or deleted. */
-	| { type: "collection"; id: string };
+	| { type: "collection"; id: string }
+	/** A research folder or one of its sources changed. */
+	| { type: "research"; id: string };
 
 const listeners = new Set<(e: DropEvent) => void>();
 

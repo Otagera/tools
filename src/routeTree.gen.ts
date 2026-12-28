@@ -18,6 +18,8 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SharedRouteImport } from './routes/shared'
 import { Route as LinksIndexRouteImport } from './routes/links.index'
 import { Route as LinksSaveRouteImport } from './routes/links.save'
+import { Route as ResearchIndexRouteImport } from './routes/research.index'
+import { Route as ResearchIdRouteImport } from './routes/research.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -64,6 +66,16 @@ const LinksSaveRoute = LinksSaveRouteImport.update({
   path: '/links/save',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResearchIndexRoute = ResearchIndexRouteImport.update({
+  id: '/research/',
+  path: '/research/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResearchIdRoute = ResearchIdRouteImport.update({
+  id: '/research/$id',
+  path: '/research/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -74,7 +86,9 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/shared': typeof SharedRoute
   '/links/save': typeof LinksSaveRoute
+  '/research/$id': typeof ResearchIdRoute
   '/links/': typeof LinksIndexRoute
+  '/research/': typeof ResearchIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -85,7 +99,9 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/shared': typeof SharedRoute
   '/links/save': typeof LinksSaveRoute
+  '/research/$id': typeof ResearchIdRoute
   '/links': typeof LinksIndexRoute
+  '/research': typeof ResearchIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -97,7 +113,9 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/shared': typeof SharedRoute
   '/links/save': typeof LinksSaveRoute
+  '/research/$id': typeof ResearchIdRoute
   '/links/': typeof LinksIndexRoute
+  '/research/': typeof ResearchIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -110,7 +128,9 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shared'
     | '/links/save'
+    | '/research/$id'
     | '/links/'
+    | '/research/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -121,7 +141,9 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shared'
     | '/links/save'
+    | '/research/$id'
     | '/links'
+    | '/research'
   id:
     | '__root__'
     | '/'
@@ -132,7 +154,9 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shared'
     | '/links/save'
+    | '/research/$id'
     | '/links/'
+    | '/research/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -144,7 +168,9 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SharedRoute: typeof SharedRoute
   LinksSaveRoute: typeof LinksSaveRoute
+  ResearchIdRoute: typeof ResearchIdRoute
   LinksIndexRoute: typeof LinksIndexRoute
+  ResearchIndexRoute: typeof ResearchIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -212,6 +238,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LinksSaveRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/research/': {
+      id: '/research/'
+      path: '/research'
+      fullPath: '/research/'
+      preLoaderRoute: typeof ResearchIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/research/$id': {
+      id: '/research/$id'
+      path: '/research/$id'
+      fullPath: '/research/$id'
+      preLoaderRoute: typeof ResearchIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -224,7 +264,9 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SharedRoute: SharedRoute,
   LinksSaveRoute: LinksSaveRoute,
+  ResearchIdRoute: ResearchIdRoute,
   LinksIndexRoute: LinksIndexRoute,
+  ResearchIndexRoute: ResearchIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

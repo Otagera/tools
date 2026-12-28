@@ -77,6 +77,30 @@ fetches public addresses: every hop, redirects included, is checked against
 private and link-local ranges, so a saved URL can't reach lumina-1's own
 network.
 
+## Research
+
+Working out where to buy something. Each thing you're buying is a folder on
+the Research canvas (`/research`); open it and its sources sit on a canvas
+of their own as cards: the page's picture, its total, what the offer is and
+who added it (you or Claude). The cheapest gets a teal ring, and a summary
+card shows the cheapest total, where, and the range. Drag the background to
+pan, ⌘-scroll or pinch to zoom, drag cards to arrange them; arrow keys nudge
+a focused card.
+
+- **Sources are links.** Adding one saves the page in Links as usual, so its
+  text is searchable; the price lives on the source, so one page can be
+  priced in two folders. Deleting a folder leaves its links saved.
+- **Prices are naira** (kept in kobo), with an extra for delivery, framing
+  or customs. A foreign price is converted by whoever types it; the original
+  can go in *What it is*. No exchange rates yet.
+- **Bought or dropped** folders move to their own greyed row under the rest;
+  *Reopen* puts them back.
+- **Claude** fills folders through the connector (`research_add_source`).
+  *Ask Claude to find more* opens a chat that starts the search.
+
+Not yet: groups and notes on the canvas, the Kudi link and *Send cheapest to
+Kudi*, exchange rates, a phone layout of its own, reading prices off pages.
+
 ## MCP (Claude)
 
 `/mcp` exposes Links and Drop to Claude or any MCP client (Streamable HTTP,
@@ -95,7 +119,9 @@ stateless).
 
 Tools: `links_search`, `links_get` (with the saved page text, 25k characters
 at a time), `links_save`, `drop_list`, `drop_get` (images up to 3 MB and
-small text files come back inline), `drop_send_text` (notifies the phone).
+small text files come back inline), `drop_send_text` (notifies the phone), `research_list`,
+`research_add_source` (a page and its naira price into a folder, by id or
+name; marked as added by Claude).
 Nothing deletes or pins, and files aren't uploaded this way: use
 `tools push`.
 

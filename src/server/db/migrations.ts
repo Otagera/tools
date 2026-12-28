@@ -373,4 +373,39 @@ export const migrations: Array<{
 		);
 		`,
 	},
+	{
+		name: "011_research",
+		sql: `
+		-- Research: one folder per thing being bought, on a canvas. Each source
+		-- is an ordinary saved link (so its page stays searchable in Links)
+		-- with a price, placed on the folder's canvas. Prices are minor units
+		-- (kobo); naira only for now, the column is there for when FX arrives.
+		CREATE TABLE research (
+			id             TEXT PRIMARY KEY,
+			name           TEXT NOT NULL,
+			status         TEXT NOT NULL DEFAULT 'open'
+			               CHECK (status IN ('open','bought','dropped')),
+			bought_link_id TEXT REFERENCES link (id) ON DELETE SET NULL,
+			x              REAL NOT NULL,     -- the folder's place on the Research canvas
+			y              REAL NOT NULL,
+			created_at     TEXT NOT NULL,
+			updated_at     TEXT NOT NULL
+		);
+		CREATE TABLE research_source (
+			research_id TEXT NOT NULL REFERENCES research (id) ON DELETE CASCADE,
+			link_id     TEXT NOT NULL REFERENCES link (id) ON DELETE CASCADE,
+			price       INTEGER,              -- kobo, as the shop shows it; NULL: not priced yet
+			extra       INTEGER,              -- delivery, framing, customs
+			currency    TEXT NOT NULL DEFAULT 'NGN',
+			detail      TEXT,                 -- what this offer is: size, framed, ships from abroad
+			added_by    TEXT NOT NULL CHECK (added_by IN ('you','claude')),
+			priced_at   TEXT,
+			x           REAL NOT NULL,        -- the card's place inside the folder
+			y           REAL NOT NULL,
+			added_at    TEXT NOT NULL,
+			PRIMARY KEY (research_id, link_id)
+		);
+		CREATE INDEX research_source_link ON research_source (link_id);
+		`,
+	},
 ];
