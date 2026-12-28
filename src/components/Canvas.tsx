@@ -174,7 +174,6 @@ export function Canvas({
 	const dot = DOT * view.scale;
 	return (
 		<div className="canvas-wrap">
-			{/* biome-ignore lint/a11y/noStaticElementInteractions: dragging the background pans; the zoom buttons and each card's keys are the keyboard path */}
 			<section
 				ref={box}
 				aria-label={label}
@@ -200,7 +199,7 @@ export function Canvas({
 				</div>
 			</section>
 			{overlay}
-			<div className="canvas-zoom" role="group" aria-label="Zoom">
+			<div className="canvas-zoom">
 				<button
 					type="button"
 					aria-label="Zoom out"

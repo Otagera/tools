@@ -139,6 +139,12 @@ import { createLogger } from "./log.ts";
 import { noteVisit, nudgeOn, setNudge } from "./nudge.ts";
 import { listGrants, revokeGrant } from "./oauth/store.ts";
 import {
+	removeSubscription,
+	saveSubscription,
+	sendToAll,
+	vapidKeys,
+} from "./push.ts";
+import {
 	addSource,
 	createFolder,
 	deleteFolder,
@@ -149,12 +155,6 @@ import {
 	updateFolder,
 	updateSource,
 } from "./research/store.ts";
-import {
-	removeSubscription,
-	saveSubscription,
-	sendToAll,
-	vapidKeys,
-} from "./push.ts";
 
 const log = createLogger("api");
 const MAX_TEXT = 100_000;

@@ -243,20 +243,22 @@ export function getResearch(
 	const r = folderRow(id);
 	if (!r) return null;
 	const folder = toFolder(r);
-	const sources = sourceRows(id).map((s): Source => ({
-		link: toLink(s),
-		price: naira(s.price),
-		extra: naira(s.extra),
-		total: naira(totalKobo(s)),
-		currency: "NGN",
-		detail: s.detail,
-		addedBy: s.added_by,
-		pricedAt: s.priced_at,
-		x: s.x,
-		y: s.y,
-		cheapest: folder.cheapest?.linkId === s.link_id,
-		addedAt: s.added_at,
-	}));
+	const sources = sourceRows(id).map(
+		(s): Source => ({
+			link: toLink(s),
+			price: naira(s.price),
+			extra: naira(s.extra),
+			total: naira(totalKobo(s)),
+			currency: "NGN",
+			detail: s.detail,
+			addedBy: s.added_by,
+			pricedAt: s.priced_at,
+			x: s.x,
+			y: s.y,
+			cheapest: folder.cheapest?.linkId === s.link_id,
+			addedAt: s.added_at,
+		}),
+	);
 	return { folder, sources };
 }
 

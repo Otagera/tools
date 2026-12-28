@@ -40,6 +40,15 @@ import {
 } from "../links/listens.ts";
 import { KINDS } from "../links/page.ts";
 import {
+	getLink,
+	getLinkContent,
+	type Link,
+	LinkError,
+	saveLink,
+	searchLinks,
+	updateLink,
+} from "../links/store.ts";
+import {
 	addSource,
 	createFolder,
 	findFolderByName,
@@ -49,15 +58,6 @@ import {
 	MAX_NAIRA,
 	type Source,
 } from "../research/store.ts";
-import {
-	getLink,
-	getLinkContent,
-	type Link,
-	LinkError,
-	saveLink,
-	searchLinks,
-	updateLink,
-} from "../links/store.ts";
 
 /** Page text per links_get call; longer pages are read in parts with offset. */
 export const PAGE_CHARS = 25_000;
