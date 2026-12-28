@@ -51,8 +51,8 @@ import {
 import {
 	addSource,
 	createFolder,
-	findFolderByName,
 	type Folder,
+	findFolderByName,
 	getResearch,
 	listResearch,
 	MAX_NAIRA,
