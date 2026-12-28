@@ -106,6 +106,8 @@ test("initialize and list the tools", async () => {
 			"listen_edit",
 			"listen_delete",
 			"artist_rename",
+			"research_list",
+			"research_add_source",
 		].sort(),
 	);
 });
@@ -248,4 +250,60 @@ test("albums: listens from a chat are marked; edit, merge, list", async () => {
 		parse(await call("albums_list", { status: "later" })).albums.length >= 1,
 		true,
 	);
+});
+
+test("research: Claude adds priced sources to a folder by name", async () => {
+	const add = (args: Record<string, unknown>) =>
+		call("research_add_source", args);
+	const first = await add({
+		folder_name: "Art print",
+		url: "https://saatchi.invalid/print",
+		price: 186000,
+		extra: 52000,
+		detail: "$120 + $35 shipping at ₦1,550/$",
+	});
+	assert.equal(first.isError, undefined);
+	const one = firstJson(first);
+	assert.equal(one.existed, false);
+	assert.equal(one.source.addedBy, "claude");
+	assert.equal(one.source.total, 238000);
+	assert.equal(one.folder.name, "Art print");
+
+	// Same name, any case: the same folder, not a new one.
+	const two = firstJson(
+		await add({
+			folder_name: "art print",
+			url: "https://framegidi.invalid/",
+			price: 40000,
+		}),
+	);
+	assert.equal(two.folder.id, one.folder.id);
+	assert.equal(two.folder.sources, 2);
+	assert.equal(two.folder.cheapest.total, 40000);
+
+	// Adding a page again updates its price.
+	const again = firstJson(
+		await add({
+			folder_id: one.folder.id,
+			url: "https://framegidi.invalid/",
+			price: 38000,
+		}),
+	);
+	assert.equal(again.existed, true);
+	assert.equal(again.source.price, 38000);
+
+	const list = firstJson(await call("research_list"));
+	assert.deepEqual(
+		list.map((f: { name: string }) => f.name),
+		["Art print"],
+	);
+	const inside = firstJson(await call("research_list", { id: one.folder.id }));
+	assert.equal(inside.sources.length, 2);
+	assert.equal(
+		inside.sources.find((s: { cheapest?: boolean }) => s.cheapest).site,
+		"framegidi.invalid",
+	);
+
+	assert.equal((await add({ url: "https://x.invalid/" })).isError, true);
+	assert.equal((await call("research_list", { id: "nope" })).isError, true);
 });

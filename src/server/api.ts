@@ -41,6 +41,11 @@
  *   POST   /api/memories/seen {id} | POST /api/memories/fewer {rule}
  *   GET    /api/memories/settings | DELETE /api/memories/rules[/:rule] (undo "fewer")
  *   PUT    /api/nudge {on}                  the one "Tools exists" reminder
+ *   GET    /api/research | POST {name, x?, y?}             folders on the Research canvas
+ *   GET    /api/research/:id | PATCH {name?, x?, y?, status?, boughtLinkId?} | DELETE (links stay)
+ *   POST   /api/research/:id/sources {url | linkId, price?, extra?, detail?, note?, x?, y?}
+ *   PATCH  /api/research/:id/sources/:linkId {price?, extra?, detail?, x?, y?} | DELETE
+ *          Prices are naira (decimals allowed); null clears.
  */
 
 import { readFile } from "node:fs/promises";
@@ -133,6 +138,17 @@ import {
 import { createLogger } from "./log.ts";
 import { noteVisit, nudgeOn, setNudge } from "./nudge.ts";
 import { listGrants, revokeGrant } from "./oauth/store.ts";
+import {
+	addSource,
+	createFolder,
+	deleteFolder,
+	getResearch,
+	listResearch,
+	removeSource,
+	type SourceInput,
+	updateFolder,
+	updateSource,
+} from "./research/store.ts";
 import {
 	removeSubscription,
 	saveSubscription,
@@ -619,6 +635,52 @@ async function route(req: Request): Promise<Response> {
 			return json({ ok: true });
 		}
 	}
+	// ---- research
+	if (parts[0] === "research") {
+		const id = parts[1];
+		if (!id && m === "GET") return json(listResearch());
+		if (!id && m === "POST") {
+			const b = await body<{ name: string; x: number; y: number }>(req);
+			return json(createFolder(b), 201);
+		}
+		if (id && !parts[2]) {
+			if (m === "GET") {
+				const r = getResearch(id);
+				return r ? json(r) : json({ error: "Not found." }, 404);
+			}
+			if (m === "PATCH") {
+				const f = updateFolder(id, await body<FolderBody>(req));
+				return f ? json(f) : json({ error: "Not found." }, 404);
+			}
+			if (m === "DELETE") {
+				deleteFolder(id);
+				return json({ ok: true });
+			}
+		}
+		if (id && parts[2] === "sources") {
+			const linkId = parts[3];
+			if (!linkId && m === "POST") {
+				const b = await body<
+					SourceInput & { url: string; linkId: string; note: string }
+				>(req);
+				const r = addSource(id, {
+					...b,
+					addedBy: "you",
+					device,
+				});
+				return json(r, r.existed ? 200 : 201);
+			}
+			if (linkId && m === "PATCH") {
+				const s = updateSource(id, linkId, await body<SourceInput>(req));
+				return s ? json(s) : json({ error: "Not found." }, 404);
+			}
+			if (linkId && m === "DELETE") {
+				removeSource(id, linkId);
+				return json({ ok: true });
+			}
+		}
+	}
+
 	if (path === "/api/nudge" && m === "PUT") {
 		const b = await body<{ on: boolean }>(req);
 		setNudge(b.on === true);
@@ -626,6 +688,14 @@ async function route(req: Request): Promise<Response> {
 	}
 
 	return json({ error: "Not found." }, 404);
+}
+
+interface FolderBody {
+	name: unknown;
+	x: unknown;
+	y: unknown;
+	status: unknown;
+	boughtLinkId: unknown;
 }
 
 interface KeepBody {

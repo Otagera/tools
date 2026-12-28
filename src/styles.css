@@ -57,6 +57,7 @@
 	--t-links: #3d7fd0;
 	--t-kept: #c98a1b;
 	--t-albums: #c44a35;
+	--t-research: #2b7a83;
 	--t-settings: #6b7280;
 
 	/* Older names, still used by a few pages. */
@@ -604,6 +605,284 @@ mark {
 	box-shadow:
 		inset 0 0 0 0.5px rgba(0, 0, 0, 0.1),
 		0 1px 3px rgba(0, 0, 0, 0.14);
+}
+
+/* ============================================================== research */
+
+/* A canvas page: a header bar, then the canvas to the bottom of the screen
+   (above the tab bar on the phone). */
+.canvas-page {
+	display: flex;
+	flex-direction: column;
+	height: calc(100dvh - 7rem);
+}
+
+@media (min-width: 60rem) {
+	.canvas-page {
+		height: 100dvh;
+	}
+}
+
+.canvas-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 56px;
+	padding: 8px 16px;
+	background: var(--surface);
+	border-bottom: 1px solid var(--hairline);
+}
+
+.canvas-wrap {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+}
+
+.canvas {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	touch-action: none;
+	cursor: grab;
+	background-color: var(--bg);
+	background-image: radial-gradient(
+		var(--hairline-strong) 1px,
+		transparent 1px
+	);
+}
+
+.canvas:active {
+	cursor: grabbing;
+}
+
+.canvas-world {
+	position: absolute;
+	left: 0;
+	top: 0;
+	transform-origin: 0 0;
+}
+
+.canvas-card {
+	position: absolute;
+	display: block;
+	padding: 0;
+	margin: 0;
+	border: 0;
+	background: none;
+	color: var(--text);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.canvas-card:active {
+	cursor: grabbing;
+}
+
+.canvas-card:focus-visible {
+	outline-offset: 4px;
+	border-radius: 16px;
+}
+
+.canvas-tools {
+	position: absolute;
+	left: 16px;
+	top: 16px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 6px;
+	background: var(--card);
+	border: 1px solid var(--hairline);
+	border-radius: 14px;
+	box-shadow: var(--shadow);
+}
+
+.canvas-tools > a,
+.canvas-tools > button {
+	width: 44px;
+	height: 44px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border: 0;
+	border-radius: 10px;
+	background: transparent;
+	color: var(--text-2);
+	cursor: pointer;
+}
+
+.canvas-tools > a:hover,
+.canvas-tools > button:hover,
+.canvas-tools > [aria-expanded="true"] {
+	background: var(--accent-soft);
+	color: var(--accent-text);
+}
+
+.canvas-zoom {
+	position: absolute;
+	right: 16px;
+	bottom: 16px;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	padding: 4px;
+	background: var(--card);
+	border: 1px solid var(--hairline);
+	border-radius: 12px;
+	box-shadow: var(--shadow);
+}
+
+.canvas-zoom button {
+	min-width: 44px;
+	height: 40px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--text-2);
+	font: inherit;
+	font-size: 15px;
+	cursor: pointer;
+}
+
+.canvas-zoom button:hover {
+	background: var(--field);
+}
+
+.canvas-zoom .tnum {
+	font-size: 12.5px;
+}
+
+/* A folder: a tab on top of a tinted body. Empty ones are grey. */
+.folder {
+	position: relative;
+	padding-top: 18px;
+}
+
+.folder-tab {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 120px;
+	height: 30px;
+	border-radius: 12px 12px 0 0;
+	background: color-mix(in srgb, var(--t-research) 30%, var(--card));
+}
+
+.folder-body {
+	position: relative;
+	border-radius: 4px 16px 16px 16px;
+	padding: 16px;
+	background: color-mix(in srgb, var(--t-research) 17%, var(--card));
+	border: 1px solid color-mix(in srgb, var(--t-research) 35%, var(--card));
+}
+
+.folder.empty .folder-tab {
+	background: var(--hairline);
+}
+
+.folder.empty .folder-body {
+	background: var(--sidebar);
+	border-color: var(--hairline-strong);
+}
+
+.folder.closed {
+	opacity: 0.7;
+}
+
+.folder.closed .folder-tab {
+	background: var(--hairline);
+}
+
+.folder.closed .folder-body {
+	background: var(--field);
+	border-color: var(--hairline);
+}
+
+.folder-mini {
+	flex: 1;
+	min-width: 0;
+	height: 78px;
+	padding: 8px;
+	border-radius: 8px;
+	background: var(--card);
+	border: 1px solid var(--hairline);
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	font-size: 11.5px;
+	color: var(--text-2);
+}
+
+.folder-mini.cheapest {
+	border-color: color-mix(in srgb, var(--t-research) 45%, var(--card));
+}
+
+.research-price {
+	color: color-mix(in srgb, var(--t-research) 75%, var(--text));
+}
+
+/* A source: the page's picture over its name, total and catch. */
+.source-card {
+	background: var(--card);
+	border: 1px solid var(--hairline);
+	border-radius: 14px;
+	overflow: hidden;
+	box-shadow: var(--shadow);
+}
+
+.source-card.cheapest {
+	border: 2px solid var(--t-research);
+	box-shadow:
+		var(--shadow),
+		0 6px 18px color-mix(in srgb, var(--t-research) 18%, transparent);
+}
+
+.source-pic {
+	height: 96px;
+	position: relative;
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	padding: 10px 12px;
+	background: var(--field) center / cover no-repeat;
+	font-size: 12px;
+	color: var(--text-3);
+}
+
+.source-card.cheapest .source-pic:not([data-pic]) {
+	background-color: color-mix(in srgb, var(--t-research) 17%, var(--card));
+}
+
+.pill {
+	font-size: 11.5px;
+	font-weight: 600;
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: var(--card);
+	color: color-mix(in srgb, var(--t-research) 75%, var(--text));
+}
+
+.two-lines {
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+/* Over the canvas: the folder's summary, and the panels that edit. */
+.float-card {
+	position: absolute;
+	background: var(--card);
+	border: 1px solid var(--hairline);
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow);
+	padding: 18px;
 }
 
 @media (prefers-reduced-motion: reduce) {
