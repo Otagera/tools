@@ -8,6 +8,7 @@
  * is converted by whoever types it in; the original can go in the detail.
  */
 
+import { freeSpot } from "../../lib/research-layout.ts";
 import { getDb } from "../db/index.ts";
 import { emit, newId } from "../drop/store.ts";
 import {
@@ -295,15 +296,14 @@ export function createFolder(input: {
 	const name = cleanName(input.name);
 	const x = coord(input.x);
 	const y = coord(input.y);
-	const place =
-		x !== undefined && y !== undefined
-			? { x, y }
-			: nextSlot(
-					getDb()
-						.prepare("SELECT x, y FROM research WHERE status = 'open'")
-						.all() as { x: number; y: number }[],
-					{ w: 400, h: 280, cols: 3, x0: 100, y0: 40 },
-				);
+	// Asked for a spot (the page asks for the middle of the screen) or not
+	// (the connector), it never lands on top of a folder already there.
+	const place = freeSpot(
+		getDb()
+			.prepare("SELECT x, y FROM research WHERE status = 'open'")
+			.all() as { x: number; y: number }[],
+		x !== undefined && y !== undefined ? { x, y } : { x: 100, y: 40 },
+	);
 	const now = new Date().toISOString();
 	const id = newId();
 	getDb()
