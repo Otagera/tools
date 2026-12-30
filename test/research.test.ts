@@ -11,6 +11,7 @@ const { closeDb } = await import("../src/server/db/index.ts");
 const links = await import("../src/server/links/store.ts");
 const research = await import("../src/server/research/store.ts");
 const { onDropEvent } = await import("../src/server/drop/store.ts");
+const layout = await import("../src/lib/research-layout.ts");
 
 after(async () => {
 	await links.fetchesIdle();
@@ -207,6 +208,45 @@ test("folders: placed apart, found by name, newest change first, events", () => 
 
 	off();
 	assert.ok(seen.includes(one.id) && seen.includes(two.id));
+});
+
+test("a new folder never lands on top of another one", () => {
+	const { FOLDER_W, FOLDER_H } = layout;
+	const clear = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+		Math.abs(a.x - b.x) >= FOLDER_W || Math.abs(a.y - b.y) >= FOLDER_H;
+	// Made on the page from the same view: both ask for the same spot.
+	const first = research.createFolder({ name: "Lamp", x: 3000, y: 3000 });
+	assert.deepEqual([first.x, first.y], [3000, 3000]);
+	const second = research.createFolder({ name: "Shade", x: 3000, y: 3000 });
+	assert.ok(clear(first, second), "the second goes beside the first");
+	assert.deepEqual(
+		[second.x, second.y],
+		[3000 + FOLDER_W + layout.FOLDER_GAP, 3000],
+		"to the right of it",
+	);
+	// Asked for a spot that only partly overlaps: still moved clear.
+	const third = research.createFolder({ name: "Bulb", x: 3100, y: 3050 });
+	for (const f of [first, second]) assert.ok(clear(f, third));
+	// Made by the connector, with no spot: clear of everything open.
+	const fourth = research.createFolder({ name: "Cable" });
+	for (const f of research.listResearch())
+		if (f.id !== fourth.id && f.status === "open") assert.ok(clear(f, fourth));
+});
+
+test("spread: a folder hidden under an older one is shown beside it", () => {
+	const at = layout.spread([
+		{ id: "b", x: 280, y: 200, createdAt: "2026-12-30T09:57:00Z" },
+		{ id: "a", x: 280, y: 200, createdAt: "2026-12-28T09:47:00Z" },
+		{ id: "c", x: 2000, y: 200, createdAt: "2026-12-29T00:00:00Z" },
+		// Overlapping a little is the user's choice, and left alone.
+		{ id: "d", x: 2000 + 300, y: 200, createdAt: "2026-12-29T01:00:00Z" },
+	]);
+	assert.deepEqual(at.get("a"), { x: 280, y: 200 }, "the older one stays");
+	assert.deepEqual(at.get("c"), { x: 2000, y: 200 });
+	assert.deepEqual(at.get("d"), { x: 2300, y: 200 });
+	const b = at.get("b");
+	assert.ok(b && Math.abs(b.x - 280) >= layout.FOLDER_W, "the newer one moves");
+	assert.equal(b?.y, 200);
 });
 
 test("toKobo: naira in, kobo out", () => {

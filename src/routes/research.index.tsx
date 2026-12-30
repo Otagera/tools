@@ -3,6 +3,7 @@ import {
 	type FormEvent,
 	useCallback,
 	useEffect,
+	useMemo,
 	useRef,
 	useState,
 } from "react";
@@ -21,12 +22,12 @@ import {
 	useEscape,
 	useResearchReload,
 } from "../lib/research.ts";
+import { FOLDER_W, spread } from "../lib/research-layout.ts";
 
 export const Route = createFileRoute("/research/")({
 	component: ResearchHome,
 });
 
-const FOLDER_W = 340;
 const CLOSED_W = 240;
 
 /** Every folder, kept current. */
@@ -52,7 +53,12 @@ function ResearchHome() {
 	const canvas = useRef<CanvasHandle>(null);
 	const [adding, setAdding] = useState(false);
 
-	const open = (folders ?? []).filter((f) => f.status === "open");
+	// A folder that ended up under another one is shown beside it instead.
+	const open = useMemo(() => {
+		const all = (folders ?? []).filter((f) => f.status === "open");
+		const at = spread(all);
+		return all.map((f) => ({ ...f, ...at.get(f.id) }));
+	}, [folders]);
 	const closed = (folders ?? []).filter((f) => f.status !== "open");
 	// Bought and dropped folders sit in a row of their own under the rest.
 	const closedTop =
