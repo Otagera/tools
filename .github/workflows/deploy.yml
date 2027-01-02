@@ -7,8 +7,8 @@ name: Deploy
 on:
   push:
     branches: [main]
-    # The Mac CLI isn't part of the server image: changing it needn't redeploy.
-    paths-ignore: ['**.md', 'bin/**']
+    # The Mac CLI and app aren't part of the server image: changing them needn't redeploy.
+    paths-ignore: ['**.md', 'bin/**', 'mac/**']
   pull_request:
   workflow_dispatch:
 

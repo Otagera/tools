@@ -19,3 +19,6 @@ dist
 *.db
 *.db-*
 .sourcemaps
+
+# Mac app build
+/mac/target

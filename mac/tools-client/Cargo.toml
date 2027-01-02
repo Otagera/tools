@@ -1,0 +1,13 @@
+[package]
+name = "tools-client"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Talks to Tools: items, uploads, downloads, the live feed and the saved token. No UI."
+
+[dependencies]
+security-framework = "3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+ureq = { version = "3", default-features = false, features = ["json", "native-tls"] }

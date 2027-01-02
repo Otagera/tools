@@ -12,3 +12,4 @@ test
 .env
 docker-compose.yml
 .sourcemaps
+mac
