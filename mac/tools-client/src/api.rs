@@ -144,6 +144,10 @@ impl Client {
         self.get_json(&format!("/api/items?limit={limit}{before}"))
     }
 
+    pub fn item(&self, id: &str) -> Result<DropItem> {
+        self.get_json(&format!("/api/items/{id}"))
+    }
+
     pub fn send_text(&self, text: &str) -> Result<DropItem> {
         self.post("/api/items", &json!({ "text": text }))
     }

@@ -1,0 +1,21 @@
+[package]
+name = "tools-app"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Tools in the Mac menu bar."
+
+[features]
+# Renders the panel to an image without opening a window: see README.md.
+snapshots = ["rune/tooling"]
+
+[dependencies]
+jiff = "0.2"
+# Rune is pre-release, so it's pinned to one commit. Move all three together.
+rune = { git = "https://github.com/anomalyco/rune", rev = "29e2996cd0745c4fba11a3be0da816e6fe11ea16" }
+rune-notify = { git = "https://github.com/anomalyco/rune", rev = "29e2996cd0745c4fba11a3be0da816e6fe11ea16" }
+rune-objc = { git = "https://github.com/anomalyco/rune", rev = "29e2996cd0745c4fba11a3be0da816e6fe11ea16" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+tools-client = { path = "../tools-client" }

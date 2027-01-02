@@ -21,8 +21,9 @@ use crate::api::{Client, DropItem, Error, Result};
 pub enum FeedEvent {
     /// Connected, with the newest items. Replace the whole list with these.
     Online(Vec<DropItem>),
-    /// An item that hasn't been reported before, live or caught up.
-    New(DropItem),
+    /// Items that haven't been reported before, oldest first: one when it
+    /// happens live, or everything missed while away in one go.
+    New(Vec<DropItem>),
     Updated(DropItem),
     Removed(String),
     /// The connection dropped. It keeps trying by itself.
@@ -237,8 +238,8 @@ fn follow(
     let page = client.items(LIST, None)?;
     let fresh = seen.catch_up(&page.items);
     on_event(FeedEvent::Online(page.items), seen.mark());
-    for item in fresh {
-        on_event(FeedEvent::New(item), seen.mark());
+    if !fresh.is_empty() {
+        on_event(FeedEvent::New(fresh), seen.mark());
     }
 
     let opened = Instant::now();
@@ -273,7 +274,7 @@ fn follow(
             match serde_json::from_str(&std::mem::take(&mut data)) {
                 Ok(Wire::Added { item }) => {
                     if seen.live(&item) {
-                        on_event(FeedEvent::New(item), seen.mark());
+                        on_event(FeedEvent::New(vec![item]), seen.mark());
                     }
                 }
                 Ok(Wire::Updated { item }) => on_event(FeedEvent::Updated(item), seen.mark()),

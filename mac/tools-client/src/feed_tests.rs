@@ -38,7 +38,7 @@ fn run(base: &str, seen: Seen) -> (Feed, Receiver<String>) {
     let feed = Feed::start_with(Client::new(base, "tl_test"), seen, FAST, move |e, _| {
         let _ = tx.send(match e {
             FeedEvent::Online(items) => format!("online {}", items.len()),
-            FeedEvent::New(i) => format!("new {}", i.id),
+            FeedEvent::New(i) => format!("new {}", ids(&i).join(" ")),
             FeedEvent::Updated(i) => format!("updated {}", i.id),
             FeedEvent::Removed(id) => format!("removed {id}"),
             FeedEvent::Offline(_) => "offline".into(),
@@ -147,11 +147,11 @@ fn items_sent_while_disconnected_arrive_after_reconnecting() {
         } else if connections.load(Ordering::SeqCst) <= 1 {
             reply(out, 200, &page(&[wire("a", 1)]));
         } else {
-            reply(out, 200, &page(&[wire("b", 2), wire("a", 1)]));
+            reply(out, 200, &page(&[wire("c", 3), wire("b", 2), wire("a", 1)]));
         }
     });
     let (_feed, rx) = run(&base, Seen::default());
-    for expected in ["online 1", "offline", "online 2", "new b"] {
+    for expected in ["online 1", "offline", "online 3", "new b c"] {
         assert_eq!(next(&rx), expected);
     }
 }

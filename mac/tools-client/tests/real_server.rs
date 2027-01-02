@@ -29,7 +29,7 @@ fn everything_works_against_the_real_api() {
     assert!(matches!(next(), FeedEvent::Online(items) if items.is_empty()));
 
     let text = client.send_text("héllo 👀").unwrap();
-    assert!(matches!(next(), FeedEvent::New(i) if i.id == text.id && i.kind == Kind::Text));
+    assert!(matches!(next(), FeedEvent::New(i) if i[0].id == text.id && i[0].kind == Kind::Text));
 
     // Two full 8 MB chunks and a bit, so the real limits apply.
     let dir = tempfile::tempdir().unwrap();
@@ -42,7 +42,7 @@ fn everything_works_against_the_real_api() {
         .unwrap();
     assert_eq!((last, file.size), (17_000_000, Some(17_000_000)));
     assert_eq!(file.mime.as_deref(), Some("application/pdf"));
-    assert!(matches!(next(), FeedEvent::New(i) if i.id == file.id));
+    assert!(matches!(next(), FeedEvent::New(i) if i[0].id == file.id));
 
     let saved = client.download(&file, dir.path(), &mut |_, _| {}).unwrap();
     assert_eq!(saved.file_name().unwrap(), "résumé final (1).pdf");
