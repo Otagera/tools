@@ -1,6 +1,8 @@
-//! Tools in the Mac menu bar: Drop, one click or ⌃⌥V away.
+//! Tools in the Mac menu bar: Drop one click away, and a box that finds links.
 
 mod actions;
+mod finder;
+mod finder_view;
 mod look;
 mod model;
 mod notify;
@@ -17,12 +19,13 @@ use std::{
 };
 
 use rune::{
-    App, AppHandle, AppSpec, Cx, DisplayTarget, El, KeyPolicy, OverlayHandle, OverlayInput,
-    OverlayOptions, OverlayPlacement, OverlaySpec, RunOptions, Tray, TrayEvent, TrayIcon, TraySpec,
-    Tx, WindowSpec, el,
+    Align, App, AppHandle, AppSpec, Cx, DisplayTarget, El, KeyPolicy, OverlayHandle, OverlayInput,
+    OverlayOptions, OverlayPlacement, OverlaySpec, RunOptions, ScreenEdge, Tray, TrayEvent,
+    TrayIcon, TraySpec, Tx, WindowSpec, el,
 };
 
 use crate::{
+    finder::Finder,
     model::{Panel, Screen},
     view::{MARGIN, PANEL, TOP, WINDOW},
 };
@@ -31,8 +34,10 @@ use crate::{
 pub const APP_ID: &str = "xyz.otagera.tools";
 
 static PANEL_WINDOW: OnceLock<OverlayHandle<Panel>> = OnceLock::new();
+static FINDER: OnceLock<OverlayHandle<Finder>> = OnceLock::new();
 static APP: OnceLock<AppHandle<()>> = OnceLock::new();
 static TRAY: OnceLock<Tray> = OnceLock::new();
+static FINDING: AtomicBool = AtomicBool::new(false);
 static OPEN: AtomicBool = AtomicBool::new(false);
 /// When a click outside last closed the panel.
 static CLOSED: Mutex<Option<Instant>> = Mutex::new(None);
@@ -40,6 +45,12 @@ static CLOSED: Mutex<Option<Instant>> = Mutex::new(None);
 /// Changes the panel from any thread, whether or not it's open.
 pub fn with_panel(f: impl FnOnce(&mut Panel, &mut Tx) + Send + 'static) {
     if let Some(window) = PANEL_WINDOW.get() {
+        window.update(f);
+    }
+}
+
+pub fn with_finder(f: impl FnOnce(&mut Finder, &mut Tx) + Send + 'static) {
+    if let Some(window) = FINDER.get() {
         window.update(f);
     }
 }
@@ -80,6 +91,7 @@ pub fn show_panel() {
         );
         window.set_placement(Some(place(left - MARGIN, bottom + 6.0 - TOP)));
     }
+    hide_finder();
     OPEN.store(true, Ordering::Relaxed);
     tray.set_highlighted(true);
     window.show();
@@ -112,6 +124,37 @@ pub fn hide_panel() {
     }
 }
 
+/// Opens the Links box on the display being used, or closes it.
+pub fn toggle_finder() {
+    let Some(window) = FINDER.get() else { return };
+    if FINDING.load(Ordering::Relaxed) {
+        return hide_finder();
+    }
+    if actions::client().is_none() {
+        return show_panel();
+    }
+    hide_panel();
+    FINDING.store(true, Ordering::Relaxed);
+    window.update(|s, _| finder::reset(s));
+    window.set_display(DisplayTarget::UnderPointer);
+    window.show();
+    window.request_keys();
+    window.after_presented(|s, _, tx| {
+        s.query.focused = true;
+        tx.focus("query", false);
+        if let Some(window) = FINDER.get() {
+            window.request_keys();
+        }
+    });
+}
+
+pub fn hide_finder() {
+    FINDING.store(false, Ordering::Relaxed);
+    if let Some(window) = FINDER.get() {
+        window.hide();
+    }
+}
+
 fn on_tray(event: TrayEvent) {
     match event {
         TrayEvent::Activate { .. } => {
@@ -132,7 +175,7 @@ fn on_tray(event: TrayEvent) {
     }
 }
 
-/// Closes the panel on a click in another app. Rune's own way of doing this
+/// Closes the panel or the Links box on a click in another app. Rune's own way of doing this
 /// only works on Linux.
 fn watch_outside_clicks() {
     use rune_objc::{
@@ -143,6 +186,9 @@ fn watch_outside_clicks() {
         if OPEN.load(Ordering::Relaxed) {
             *CLOSED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
             hide_panel();
+        }
+        if FINDING.load(Ordering::Relaxed) {
+            hide_finder();
         }
     });
     let clicks = NSEventMask::LeftMouseDown | NSEventMask::RightMouseDown;
@@ -185,27 +231,27 @@ fn main() {
             families: ("System Font", "SF Mono"),
             ..AppSpec::new("Tools", (1.0, 1.0), || (), no_window)
         };
-        let mut app =
-            App::new(spec)
-                .windowless()
-                .keep_running()
-                .global_shortcut("ctrl+alt+v", |_, tx| {
-                    tx.read_clipboard(|_: &mut (), clipboard, _| {
-                        let clipboard = clipboard.clone();
-                        with_panel(move |s, _| {
-                            s.screen = if s.screen == Screen::Settings {
-                                Screen::Items
-                            } else {
-                                s.screen
-                            };
-                            actions::send_clipboard(s, &clipboard);
-                        });
-                        show_panel();
+        let mut app = App::new(spec)
+            .windowless()
+            .keep_running()
+            .global_shortcut("ctrl+alt+space", |_, _| toggle_finder())
+            .global_shortcut("ctrl+alt+v", |_, tx| {
+                tx.read_clipboard(|_: &mut (), clipboard, _| {
+                    let clipboard = clipboard.clone();
+                    with_panel(move |s, _| {
+                        s.screen = if s.screen == Screen::Settings {
+                            Screen::Items
+                        } else {
+                            s.screen
+                        };
+                        actions::send_clipboard(s, &clipboard);
                     });
+                    show_panel();
                 });
-        let options = OverlayOptions {
+            });
+        let options = |placement| OverlayOptions {
             display: DisplayTarget::Primary,
-            placement: Some(place(0.0, 24.0)),
+            placement: Some(placement),
             input: OverlayInput::All,
             keys: KeyPolicy::OnDemand,
             prewarm: true,
@@ -213,7 +259,7 @@ fn main() {
         };
         let panel = app.overlay(
             OverlaySpec::new("Tools", WINDOW, view::panel)
-                .options(options)
+                .options(options(place(0.0, 24.0)))
                 .on_key(|_, key, _| {
                     let escape = key.key == rune::Key::Escape;
                     if escape {
@@ -223,6 +269,24 @@ fn main() {
                 }),
             Panel::new(),
         );
+        let finder = app.overlay(
+            OverlaySpec::new("Find a link", finder_view::WINDOW, finder_view::finder)
+                .options(options(OverlayPlacement::Edge {
+                    edge: ScreenEdge::Top,
+                    margin: 130.0,
+                    align: Align::Center,
+                    inset: 0.0,
+                }))
+                .on_key(|_, key, _| {
+                    let escape = key.key == rune::Key::Escape;
+                    if escape {
+                        hide_finder();
+                    }
+                    escape
+                }),
+            Finder::new(),
+        );
+        let _ = FINDER.set(finder);
         let _ = APP.set(app.handle());
         let _ = PANEL_WINDOW.set(panel);
         let tray = TraySpec::new(APP_ID, "Tools", tray_icon())

@@ -19,6 +19,7 @@ use tools_client::{Cancel, Client, DEFAULT_URL, DropItem, Error, Feed, FeedEvent
 
 use crate::{
     APP_ID,
+    finder::Finder,
     model::{Job, Note, Panel, Screen, file_name, link_in, notices, title},
     notify, with_panel,
 };
@@ -38,7 +39,7 @@ static SENDING: Mutex<()> = Mutex::new(());
 fn next_id() -> u64 {
     NEXT.fetch_add(1, Ordering::Relaxed)
 }
-fn client() -> Option<Client> {
+pub fn client() -> Option<Client> {
     lock(&SESSION).as_ref().map(|s| s.client.clone())
 }
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -212,6 +213,8 @@ fn leave() {
     if let Some(path) = kept_path() {
         let _ = fs::remove_file(path);
     }
+    crate::hide_finder();
+    crate::with_finder(|s, _| *s = Finder::new());
     with_panel(|s, _| {
         s.jobs.iter().for_each(|j| j.cancel.cancel());
         let open_at_login = s.open_at_login;
@@ -525,9 +528,10 @@ fn open(args: &[&std::ffi::OsStr]) {
             thread::spawn(move || child.wait());
         });
 }
-fn open_link(link: &str) {
+pub fn open_link(link: &str) {
     open(&[link.as_ref()]);
     crate::hide_panel();
+    crate::hide_finder();
 }
 fn reveal(path: &Path) {
     open(&["-R".as_ref(), path.as_ref()]);

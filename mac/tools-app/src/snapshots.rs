@@ -2,11 +2,12 @@
 //!
 //! cargo run --features snapshots -- --snap out.png --scene sending
 
-use rune::{App, AppSpec};
-use tools_client::{Cancel, DropItem, Kind};
+use rune::{App, AppSpec, TextEdit};
+use tools_client::{Cancel, DropItem, Kind, Link};
 
 use crate::{
-    look,
+    finder::Finder,
+    finder_view, look,
     model::{Job, Note, Panel, Screen},
     view::{self, WINDOW},
 };
@@ -117,7 +118,72 @@ fn job(id: u64, name: &str, done: u64, total: u64, error: Option<&str>) -> Job {
     }
 }
 
+fn link(id: &str, title: &str, site: &str, artist: Option<&str>, snippet: Option<&str>) -> Link {
+    Link {
+        id: id.into(),
+        url: format!("https://{site}/{id}"),
+        title: Some(title.into()),
+        site: site.into(),
+        artist: artist.map(Into::into),
+        snippet: snippet.map(Into::into),
+        ..Link::default()
+    }
+}
+
+fn found() -> Finder {
+    let mut s = Finder::new();
+    s.query = TextEdit::new("cleo sol");
+    let album = |id, title| link(id, title, "music.example.com", Some("Cleo Sol"), None);
+    s.show_results(
+        "cleo sol",
+        vec![
+            album("1", "Gold"),
+            album("2", "Heaven"),
+            album("3", "Mother"),
+            link(
+                "4",
+                "The best records of the year, chosen by the people who made them",
+                "example.com",
+                None,
+                Some("…a quiet third album from [Cleo] [Sol], recorded in one take…"),
+            ),
+            album("5", "Rose in the Dark"),
+            album("6", "Six"),
+            album("7", "Seven"),
+        ],
+    );
+    s
+}
+
+/// Scenes called `links…` are of the Links box.
+fn run_finder() {
+    let spec = AppSpec {
+        fonts: look::fonts(),
+        families: ("System Font", "SF Mono"),
+        scenes: &[
+            ("links", |_: &mut Finder| {}),
+            ("links-few", |s: &mut Finder| {
+                s.results.truncate(2);
+                s.picked = 1;
+                s.message = Some("Copied");
+            }),
+            ("links-none", |s: &mut Finder| {
+                s.show_results("cleo sol", vec![])
+            }),
+            ("links-save", |s: &mut Finder| {
+                s.query = TextEdit::new("https://example.com/a-page");
+                s.show_results("https://example.com/a-page", vec![]);
+            }),
+        ],
+        ..AppSpec::new("Tools", finder_view::WINDOW, found, finder_view::finder)
+    };
+    App::new(spec).run();
+}
+
 pub fn run() {
+    if std::env::args().any(|a| a.starts_with("links")) {
+        return run_finder();
+    }
     let spec = AppSpec {
         fonts: look::fonts(),
         families: ("System Font", "SF Mono"),

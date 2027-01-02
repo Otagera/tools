@@ -440,6 +440,18 @@ fn footer(s: &Panel, l: &Look) -> El {
         .child(text("Open Tools").font(sans(13.0, 400.0)).color(l.ink2))
         .child(glyph(&look::OUT, 14.0, l.ink2))
     };
+    let find = (s.signed_in() && message.is_empty()).then(|| {
+        pressable(row(), "find", "Find a link", |_, _| crate::toggle_finder())
+            .h(30.0)
+            .px(8.0)
+            .gap(7.0)
+            .items_center()
+            .radius(8.0)
+            .hover_fill(l.chip)
+            .child(glyph(&look::SEARCH, 14.0, l.ink2))
+            .child(text("Find a link").font(sans(13.0, 400.0)).color(l.ink2))
+            .child(text("⌃⌥Space").font(sans(13.0, 400.0)).color(l.ink3))
+    });
     col()
         .w_full()
         .gap(6.0)
@@ -449,8 +461,9 @@ fn footer(s: &Panel, l: &Look) -> El {
                 .w_full()
                 .min_h(30.0)
                 .gap(10.0)
-                .pl(4.0)
+                .pl(if find.is_some() { 0.0 } else { 4.0 })
                 .items_center()
+                .children(find)
                 .child(
                     text(message)
                         .font(sans(12.5, 500.0))

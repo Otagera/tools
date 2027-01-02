@@ -1,7 +1,8 @@
 # Tools for Mac
 
-Drop in the menu bar. `tools-client` talks to Tools and has no UI;
-`tools-app` is the panel, built with [Rune](https://github.com/anomalyco/rune).
+Drop in the menu bar, and a box that finds or saves links (⌃⌥Space).
+`tools-client` talks to Tools and has no UI;
+`tools-app` is the app, built with [Rune](https://github.com/anomalyco/rune).
 
 ```sh
 ./install.sh            # build, sign, put in ~/Applications, open

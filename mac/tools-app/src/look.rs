@@ -16,6 +16,10 @@ pub struct Look {
     pub accent_ink: Color,
     pub green: Color,
     pub bad: Color,
+    /// Behind words that match a search.
+    pub mark: Color,
+    /// Behind the selected row.
+    pub pick: Color,
 }
 
 pub fn look(dark: bool) -> Look {
@@ -33,6 +37,8 @@ pub fn look(dark: bool) -> Look {
             accent_ink: hex("#dbe5f8"),
             green: hex("#2a7f50"),
             bad: hex("#ffb4a6"),
+            mark: hex("#9db4e0").alpha(0.34),
+            pick: Color::WHITE.alpha(0.2),
         }
     } else {
         Look {
@@ -47,6 +53,8 @@ pub fn look(dark: bool) -> Look {
             accent_ink: hex("#34496f"),
             green: hex("#1f7044"),
             bad: hex("#96281a"),
+            mark: hex("#4a628c").alpha(0.26),
+            pick: hex("#4a628c").alpha(0.17),
         }
     }
 }
@@ -125,6 +133,7 @@ glyphs! {
     TEXT "M5 7h14M5 12h14M5 17h9"
     IMAGE "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01"
     FILE "M6 3h8l4 4v14H6zM14 3v4h4"
+    SEARCH "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"
     SEND "M12 19V5M6 11l6-6 6 6"
     CLIP "M9 4h6v3H9zM9 5H6v16h12V5h-3"
     PIN "M9 4h6l-1 6 4 3H6l4-3zM12 13v7"

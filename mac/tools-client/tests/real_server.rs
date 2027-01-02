@@ -71,3 +71,36 @@ fn everything_works_against_the_real_api() {
         text.id
     );
 }
+
+#[test]
+#[ignore = "needs a server: run mac/test-real-server.sh"]
+fn links_are_saved_once_and_found_by_their_words() {
+    let client = Client::new(
+        &std::env::var("TOOLS_TEST_URL").unwrap(),
+        &std::env::var("TOOLS_TEST_TOKEN").unwrap(),
+    );
+    // A name that never resolves, so the server has no page to fetch.
+    let url = "https://tools-test.invalid/caf%C3%A9?utm_source=x";
+    let first = client
+        .save_link(url, "Zanzibar & back", "Trips, To Read")
+        .unwrap();
+    assert!(!first.existed);
+    assert_eq!(first.link.url, "https://tools-test.invalid/caf%C3%A9");
+    assert_eq!(first.link.tags, ["trips", "to-read"]);
+    let again = client.save_link(url, "", "").unwrap();
+    assert!(again.existed && again.link.id == first.link.id);
+
+    for query in [
+        "zanz",
+        "zanzibar & back",
+        "tools-test.invalid/caf%C3%A9",
+        "",
+    ] {
+        let found = client.search_links(query, 5).unwrap();
+        assert_eq!(found.len(), 1, "{query}");
+        assert_eq!(found[0].id, first.link.id);
+    }
+    assert!(client.search_links("nowhere", 5).unwrap().is_empty());
+    client.link_opened(&first.link.id).unwrap();
+    assert!(client.save_link("not a link", "", "").is_err());
+}

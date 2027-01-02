@@ -173,7 +173,7 @@ impl Client {
         check(res).map(drop)
     }
 
-    fn get_json<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
+    pub(crate) fn get_json<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
         read(self.get(path)?)
     }
 
