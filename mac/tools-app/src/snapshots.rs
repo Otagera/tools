@@ -215,6 +215,9 @@ pub fn run() {
                 s.screen = Screen::Settings;
                 s.open_at_login = true;
             }),
+            ("shortcuts", |s: &mut Panel| {
+                s.screen = Screen::Shortcuts;
+            }),
             ("sign-in", |s: &mut Panel| {
                 s.screen = Screen::SignIn;
                 s.note = Some(Note {

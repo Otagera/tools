@@ -21,6 +21,7 @@ pub enum Screen {
     SignIn,
     Items,
     Settings,
+    Shortcuts,
 }
 
 /// A file on its way to Tools.
@@ -90,7 +91,10 @@ impl Panel {
     }
 
     pub fn signed_in(&self) -> bool {
-        matches!(self.screen, Screen::Items | Screen::Settings)
+        matches!(
+            self.screen,
+            Screen::Items | Screen::Settings | Screen::Shortcuts
+        )
     }
 
     pub fn set_items(&mut self, mut items: Vec<DropItem>) {

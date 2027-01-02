@@ -239,11 +239,9 @@ fn main() {
                 tx.read_clipboard(|_: &mut (), clipboard, _| {
                     let clipboard = clipboard.clone();
                     with_panel(move |s, _| {
-                        s.screen = if s.screen == Screen::Settings {
-                            Screen::Items
-                        } else {
-                            s.screen
-                        };
+                        if s.signed_in() {
+                            s.screen = Screen::Items;
+                        }
                         actions::send_clipboard(s, &clipboard);
                     });
                     show_panel();

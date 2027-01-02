@@ -26,6 +26,7 @@ pub fn panel(s: &Panel, cx: &mut Cx<Panel>) -> El {
         Screen::SignIn => sign_in(s, &l),
         Screen::Items => items(s, &l),
         Screen::Settings => settings(s, &l),
+        Screen::Shortcuts => shortcuts(&l),
     };
     let sheet = col()
         .padding(14.0)
@@ -42,33 +43,27 @@ pub fn panel(s: &Panel, cx: &mut Cx<Panel>) -> El {
 }
 
 fn header(s: &Panel, l: &Look) -> El {
+    let back = || {
+        icon_button("back", "Back to Drop", &look::BACK, l, |s, _| {
+            s.screen = Screen::Items;
+        })
+    };
     let (name, side) = match s.screen {
         Screen::Items => (
             "Drop",
-            Some(icon_button(
-                "settings",
-                "Settings",
-                &look::GEAR,
-                l,
-                |s, _| {
+            vec![
+                icon_button("shortcuts", "Keyboard shortcuts", &look::KEYS, l, |s, _| {
+                    s.screen = Screen::Shortcuts;
+                }),
+                icon_button("settings", "Settings", &look::GEAR, l, |s, _| {
                     s.open_at_login = rune::login_item_status().is_enabled();
                     s.screen = Screen::Settings;
-                },
-            )),
+                }),
+            ],
         ),
-        Screen::Settings => (
-            "Settings",
-            Some(icon_button(
-                "back",
-                "Back to Drop",
-                &look::BACK,
-                l,
-                |s, _| {
-                    s.screen = Screen::Items;
-                },
-            )),
-        ),
-        _ => ("Tools", None),
+        Screen::Settings => ("Settings", vec![back()]),
+        Screen::Shortcuts => ("Shortcuts", vec![back()]),
+        _ => ("Tools", vec![]),
     };
     row()
         .w_full()
@@ -77,7 +72,61 @@ fn header(s: &Panel, l: &Look) -> El {
         .items_center()
         .justify_between()
         .child(text(name).font(serif(21.0)).color(l.ink))
-        .children(side)
+        .child(row().gap(2.0).children(side))
+}
+
+const SHORTCUTS: [(&str, &[(&str, &str)]); 3] = [
+    (
+        "Anywhere",
+        &[
+            ("Send clipboard", "⌃⌥V"),
+            ("Find or save a link", "⌃⌥Space"),
+        ],
+    ),
+    (
+        "In the Links box",
+        &[
+            ("Move through links", "↑ ↓"),
+            ("Open the link, or save a new one", "return"),
+            ("Show in Tools", "⌘ return"),
+            ("Copy link", "⌘C"),
+            ("Add a note and tags", "tab"),
+        ],
+    ),
+    (
+        "In Drop",
+        &[("Send what you typed", "return"), ("Close", "esc")],
+    ),
+];
+
+fn shortcuts(l: &Look) -> El {
+    let line = |(does, keys): &(&str, &str)| {
+        row()
+            .w_full()
+            .h(30.0)
+            .items_center()
+            .justify_between()
+            .child(text(*does).font(sans(13.5, 400.0)).color(l.ink))
+            .child(
+                row()
+                    .h(22.0)
+                    .px(8.0)
+                    .center()
+                    .radius(6.0)
+                    .fill(l.chip)
+                    .child(text(*keys).font(sans(12.5, 500.0)).color(l.ink2)),
+            )
+    };
+    col()
+        .gap(16.0)
+        .px(4.0)
+        .children(SHORTCUTS.iter().map(|(place, keys)| {
+            col()
+                .w_full()
+                .gap(2.0)
+                .child(text(*place).font(sans(12.0, 600.0)).color(l.ink3))
+                .children(keys.iter().map(line))
+        }))
 }
 
 fn items(s: &Panel, l: &Look) -> El {
