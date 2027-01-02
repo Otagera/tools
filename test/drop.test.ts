@@ -138,6 +138,15 @@ test("serving: full file, ranges, and safe disposition", async () => {
 	files.removeItem(item.id);
 });
 
+test("an empty file uploads and downloads like any other", async () => {
+	const item = await upload("empty.txt", new Uint8Array());
+	assert.equal(item.size, 0);
+	const res = files.serveFile(item.id, { inline: false, range: null });
+	assert.equal(res.headers.get("content-length"), "0");
+	assert.equal(await res.text(), "");
+	files.removeItem(item.id);
+});
+
 test("expired: unpinned files past their date, never pinned ones", () => {
 	const f = (
 		id: string,

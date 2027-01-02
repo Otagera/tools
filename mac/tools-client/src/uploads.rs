@@ -52,10 +52,6 @@ impl Client {
             return Err(Error::Local("Folders can't be sent. Zip it first.".into()));
         }
         let size = meta.len();
-        // The server fails on these: it has no stored file to finish with.
-        if size == 0 {
-            return Err(Error::Local("That file is empty.".into()));
-        }
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         let up: Started = self.post(
             "/api/uploads",

@@ -53,10 +53,15 @@ fn everything_works_against_the_real_api() {
 
     let empty = dir.path().join("empty.txt");
     fs::write(&empty, "").unwrap();
-    let refused = client
+    let sent = client
         .send_file(&empty, &Cancel::default(), &mut |_, _| {})
-        .unwrap_err();
-    assert_eq!(refused.to_string(), "That file is empty.");
+        .unwrap();
+    assert_eq!(sent.size, Some(0));
+    assert!(matches!(next(), FeedEvent::New(i) if i[0].id == sent.id));
+    let saved = client.download(&sent, dir.path(), &mut |_, _| {}).unwrap();
+    assert_eq!(fs::read(&saved).unwrap(), b"");
+    client.delete(&sent.id).unwrap();
+    assert!(matches!(next(), FeedEvent::Removed(id) if id == sent.id));
 
     assert!(client.set_pinned(&file.id, true).unwrap().pinned);
     assert!(matches!(next(), FeedEvent::Updated(i) if i.pinned));

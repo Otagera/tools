@@ -22,6 +22,7 @@ import {
 	rmSync,
 	statSync,
 	truncateSync,
+	writeFileSync,
 } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -132,7 +133,8 @@ export function startUpload(u: {
 			u.device,
 			new Date().toISOString(),
 		);
-	rmSync(uploadFile(id), { force: true });
+	// An empty file has no chunks, so this is all it gets.
+	writeFileSync(uploadFile(id), "");
 	return { id, chunkBytes: config.drop.chunkBytes };
 }
 
